@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>LifeOS · 星期五</title>
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="config.js"></script>
+    <script defer src="particles.js"></script>
+    <script defer src="playback.js"></script>
+    <script defer src="app.js"></script>
+    <script defer src="microphone.js"></script>
+    <link rel="stylesheet" href="profile.css" />
+    <script defer src="profile.js"></script>
+  </head>
+  <body data-session="__SESSION__" data-phase="idle" data-mode="__MODE__">
+    <main>
+      <canvas aria-hidden="true"></canvas>
+      <header>
+        <button
+          type="button"
+          id="memory-menu"
+          hidden
+          aria-label="打开记忆菜单"
+          title="记忆菜单"
+          aria-haspopup="dialog"
+          aria-controls="profile"
+          aria-expanded="false"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="M3 5.5h18M3 12h13M3 18.5h18" />
+          </svg>
+        </button>
+        <svg viewBox="0 0 32 32">
+          <path
+            fill="currentColor"
+            d="M2 8 7 3H31L26 8ZM2 18 7 13H24L19 18ZM2 28 7 23H17L12 28Z"
+          /></svg
+        >LifeOS
+      </header>
+      <button
+        type="button"
+        id="refs"
+        hidden
+        popovertarget="links"
+        aria-label="查看搜索来源"
+      ></button>
+      <aside popover id="links"></aside>
+      <section>
+        <div id="home">
+          <h1>今天想聊什么？</h1>
+          <form autocomplete="off">
+            <input
+              aria-label="向星期五提问"
+              maxlength="280"
+              spellcheck="false"
+              placeholder="问问星期五"
+              required
+            />
+            <button
+              id="mic"
+              hidden
+              type="button"
+              aria-label="语音提问"
+              aria-pressed="false"
+              title="语音提问 (T)"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+              >
+                <rect x="8.5" y="2" width="7" height="13" rx="3.5" />
+                <path d="M5 11a7 7 0 0 0 14 0M12 18v4M9 22h6" />
+              </svg>
+            </button>
+            <button type="submit" aria-label="发送">
+              <svg viewBox="0 0 24 24">
+                <path
+                  d="M12 20V4M5 11L12 4L19 11"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  fill="none"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </button>
+          </form>
+        </div>
+        <div id="tasks" aria-live="polite"></div>
+        <div id="caption" aria-live="polite"></div>
+      </section>
+      <button id="memory-open" hidden type="button" aria-haspopup="dialog" aria-controls="profile">
+        记忆
+      </button>
+      <dialog id="profile" aria-labelledby="profile-title">
+        <nav id="memory-nav" aria-label="记忆分类">
+          <div class="profile-top">
+            <h2>星期五</h2>
+            <button id="menu-close" aria-label="收起菜单">关闭</button>
+          </div>
+          <div id="library-links"></div>
+          <div class="nav-heading">连接与演示</div>
+          <div id="service-links"></div>
+          <div class="nav-heading">按分类</div>
+          <div id="category-links"></div>
+          <small class="storage-badge">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              aria-hidden="true"
+            >
+              <rect x="5" y="10" width="14" height="11" rx="3" />
+              <path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3" />
+            </svg>
+            存储在本机
+          </small>
+        </nav>
+        <div id="memory-detail">
+          <div class="profile-top pane-heading">
+            <button id="nav-back" aria-label="返回记忆分类">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                aria-hidden="true"
+              >
+                <path d="m15 5-7 7 7 7" />
+              </svg>
+            </button>
+            <h2 id="profile-title" tabindex="-1">全部记忆</h2>
+            <button id="memory-close" aria-label="关闭记忆面板">关闭</button>
+          </div>
+          <p id="profile-alert" role="status"></p>
+          <div id="service-view" hidden>
+            <div id="connections" hidden>
+              <div class="access-summary">
+                <div><small>DeepSeek 对话</small><strong id="cloud-total"></strong></div>
+                <div><small>本机 CLI / MCP</small><strong id="tools-total"></strong></div>
+              </div>
+              <article class="verify-box">
+                <h3>双端验证</h3>
+                <p>在本机分别启动 CLI 和 MCP，核对它们实际能读到的个人记忆。</p>
+                <small>使用「我的画像」查询，最多返回 4 条。不会调用云端模型。</small>
+                <button type="button" id="verify-tools">运行双端验证</button>
+                <div id="verified" role="status"></div>
+              </article>
+              <div class="profile-top group">
+                <h3>逐条授权</h3>
+                <button id="revoke-access" type="button">全部收回</button>
+              </div>
+              <small>两项权限可分别设置。收回授权仅影响后续读取。</small>
+              <div id="access-list"></div>
+            </div>
+            <div id="activity" hidden>
+              <small
+                >仅在本机保留最近 50
+                次个人记忆检索的时间、来源和条数。包括双端验证，不保存问题和正文。</small
+              >
+              <div class="profile-top group">
+                <button id="refresh-log">刷新记录</button>
+                <button id="clear-log">清空记录</button>
+              </div>
+              <div id="activity-list" role="status"></div>
+            </div>
+          </div>
+          <div id="profile-list">
+            <div id="library-tools">
+              <label id="learn-wrap"><input type="checkbox" id="learn" /> 从本页对话提取候选</label>
+              <small id="learn-info"
+                >开启后，每轮普通问答可能额外调用一次
+                DeepSeek，只发送本轮输入。候选需你确认，刷新后清空。</small
+              >
+            </div>
+            <div id="drafts"></div>
+            <div id="recall-used" hidden></div>
+            <div class="profile-top group" id="record-actions">
+              <h3 id="profile-count">已确认</h3>
+              <button id="new-memory">＋ 新增</button>
+            </div>
+            <input
+              id="find-memory"
+              type="search"
+              autocomplete="off"
+              aria-label="在当前分类中搜索"
+              placeholder="搜索主题或内容"
+              maxlength="140"
+            />
+            <details id="try-recall">
+              <summary>预览哪些记忆会发给 DeepSeek</summary>
+              <form id="try-form" autocomplete="off">
+                <input
+                  id="try-query"
+                  aria-label="预览问题"
+                  placeholder="例如，我的年度目标是什么？"
+                  maxlength="280"
+                  required
+                />
+                <button type="submit">本机预览</button>
+              </form>
+              <small
+                >只预览长期记忆。实际对话还会发送你的问题、近期对话和按需调用的作品资料。</small
+              >
+              <div id="try-result" role="status"></div>
+            </details>
+            <div id="records"></div>
+            <div id="privacy-controls">
+              <div class="profile-top group">
+                <button id="privatize">全部改为仅本机</button>
+                <button id="clear-history">清空本页对话</button>
+              </div>
+              <small
+                >个人记忆保存在这台电脑的 SQLite
+                文件中，未加密。修改记忆会清空本服务的近期对话。关闭共享仅影响后续访问。</small
+              >
+            </div>
+          </div>
+          <form id="memory-editor" hidden autocomplete="off">
+            <h3 id="edit-title"></h3>
+            <div id="previous" hidden></div>
+            <label>分类<select id="kind"></select></label>
+            <label
+              >主题<input id="topic" required maxlength="24" placeholder="例如，创作方向"
+            /></label>
+            <label
+              >内容<textarea
+                id="note"
+                rows="3"
+                required
+                maxlength="140"
+                placeholder="例如，我主要做面向新手的剪辑教程。"
+              ></textarea>
+            </label>
+            <label><input type="checkbox" id="pinned" /> 相关时优先选用</label>
+            <label><input type="checkbox" id="cloud" /> 允许发给 DeepSeek，用于个性化回答</label>
+            <label><input type="checkbox" id="tools" /> 允许本机 CLI 和 MCP 读取</label>
+            <small>两项授权都关闭时，仅在此面板可见。外部工具读到资料后可能转交其他服务。</small>
+            <div class="profile-top">
+              <button type="button" id="cancel-edit">取消</button>
+              <button type="submit" id="save-memory">确认保存</button>
+            </div>
+          </form>
+        </div>
+      </dialog>
+    </main>
+  </body>
+</html>

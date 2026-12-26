@@ -1,0 +1,29 @@
+{
+  "name": "lifeos-hackathon",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.2.0"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env studio/server.mjs",
+    "local": "node studio/server.mjs --profile-only",
+    "check": "tsc && prettier --check src package.json tsconfig.json",
+    "test": "node --test src/**/*.test.ts studio/verify.mjs",
+    "lifeos": "node src/adapters/cli.ts",
+    "mcp": "node src/adapters/mcp.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3"
+  },
+  "prettier": {
+    "semi": false,
+    "singleQuote": true,
+    "printWidth": 100
+  },
+  "bin": {
+    "lifeos": "src/adapters/cli.ts"
+  }
+}

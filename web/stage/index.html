@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>LifeOS · 个人决策实验室</title>
+    <link rel="stylesheet" href="stage.css" />
+    <script src="ring.js" defer></script>
+    <script src="stage.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <div class="logo">
+        <svg viewBox="0 0 32 32" width="27" fill="currentColor">
+          <path d="M2 8 7 3H31L26 8ZM2 18 7 13H24L19 18ZM2 28 7 23H17L12 28Z" />
+        </svg>
+        LifeOS
+      </div>
+      <button id="return-home" hidden>← 星期五</button>
+      <span>个人决策实验室</span><small>虚构案例 · 本机演示</small><button id="reset">重置</button>
+    </header>
+    <main>
+      <section class="intro">
+        <div class="art"><canvas aria-hidden="true"></canvas></div>
+        <input hidden id="density" value="86" type="range" /><input
+          id="motion"
+          hidden
+          type="checkbox"
+        /><button hidden id="again"></button>
+        <div class="story">
+          <div class="eyebrow">01 / 03　　<span id="phase">提出问题</span></div>
+          <h1>要不要辞职，<br />全职做剪辑课？</h1>
+          <p>林舟 · 短视频创作者</p>
+        </div>
+      </section>
+      <section class="grid">
+        <article>
+          <h2>我的记忆 <span id="version"></span></h2>
+          <div id="facts"></div>
+          <form id="change" hidden>
+            <label for="paid">20 人报名，其中几人实际付费？</label>
+            <div class="edit">
+              <input type="number" id="paid" min="0" max="20" step="1" required value="8" /><button
+                type="submit"
+              >
+                确认更新</button
+              ><button type="button" id="cancel">取消</button>
+            </div>
+            <small>确认前，两个工具都只能读到原版本。</small>
+          </form>
+          <div class="row">
+            <button id="share" class="primary">授权使用这三条记忆　→</button
+            ><button id="edit" hidden>核实付费人数</button>
+          </div>
+        </article>
+        <article class="result" aria-live="polite">
+          <h2>决策对照 <span id="mode">离线规则演算</span></h2>
+          <div id="baseline" hidden>未提供资料　先兼职试课，了解需求。</div>
+          <h3 id="title">正在读取案例…</h3>
+          <div id="meter" hidden>
+            <div id="ticks"></div>
+            <small id="numbers"></small>
+          </div>
+          <p id="detail"></p>
+          <button id="ai" hidden>用 DeepSeek 复核</button>
+          <div id="answer" hidden></div>
+        </article>
+      </section>
+      <section class="tools">
+        <div class="toolhead">
+          <h2>同一份记忆 <span>CLI　/　MCP</span></h2>
+          <button id="verify">运行双端验证　↗</button>
+        </div>
+        <p id="check">启动两个独立进程，检查它们实际能读到什么。</p>
+        <details hidden>
+          <summary>查看两端原始结果</summary>
+          <div class="outputs">
+            <pre id="cli"></pre>
+            <pre id="mcp"></pre>
+          </div>
+        </details>
+      </section>
+      <div id="notice" role="status"></div>
+    </main>
+  </body>
+</html>

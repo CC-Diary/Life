@@ -1,0 +1,542 @@
+'use strict'
+;(() => {
+  const by = (id) => document.getElementById(id)
+  const panel = by('profile'),
+    opener = by('memory-open'),
+    form = by('memory-editor')
+  const local = document.body.dataset.mode === 'profile'
+  if (!panel || !['chat', 'profile'].includes(document.body.dataset.mode)) return
+  const menu = by('memory-menu'),
+    detail = by('memory-detail'),
+    find = by('find-memory')
+  const all = '全部记忆',
+    review = '待确认',
+    access = 'AI 连接与授权',
+    log = '记忆调用记录',
+    demo = '比赛演示',
+    services = [access, log, demo]
+  let selected = all
+  let state,
+    editing,
+    draft,
+    drafts = [],
+    topics = [],
+    pending = 0,
+    epoch = 0,
+    error = ''
+  const el = (tag, text) => {
+    const n = document.createElement(tag)
+    n.textContent = text
+    return n
+  }
+  const button = (label, run) => {
+    const b = el('button', label)
+    b.type = 'button'
+    b.onclick = run
+    return b
+  }
+  function badge() {
+    opener.textContent = drafts.length
+      ? '待确认 · ' + drafts.length
+      : pending
+        ? '提取中…'
+        : error
+          ? '记忆 · !'
+          : '记忆'
+  }
+  function message(text) {
+    by('profile-alert').textContent = text
+  }
+  function clear() {
+    epoch++
+    pending = 0
+    error = ''
+    topics = []
+    drafts = []
+    by('drafts').replaceChildren()
+    by('recall-used').textContent = ''
+    badge()
+  }
+  function clearHistory() {
+    clear()
+    last = ''
+    input.value = ''
+    references()
+  }
+  function evidence(names) {
+    topics = names
+    const info = by('recall-used')
+    info.hidden = !names.length
+    info.textContent = names.length ? '上轮选用 · ' + names.map(screenText).join('、') : ''
+  }
+  async function suggest(token) {
+    if (!by('learn').checked) return
+    const id = epoch
+    pending++
+    error = ''
+    badge()
+    try {
+      const data = await (await post('suggest', { token })).json()
+      if (id !== epoch || !by('learn').checked) return
+      for (const item of data.items) {
+        if (!drafts.some((d) => d.text === item.text) && drafts.length < 12) drafts.push(item)
+      }
+    } catch {
+      if (id === epoch) error = '本轮候选提取失败，回答不受影响。可手动新增。'
+    } finally {
+      if (id === epoch) {
+        pending--
+        badge()
+        if (panel.open && form.hidden && state) draw()
+      }
+    }
+  }
+  window.personalPanel = { learning: () => by('learn').checked, suggest, evidence, clear }
+  function card(item) {
+    const box = el('article', '')
+    const heading = el('div', '')
+    heading.className = 'profile-top'
+    heading.append(el('b', screenText(item.topic)))
+    if (item.pinned) heading.append(el('small', '优先'))
+    box.append(heading, el('p', screenText(item.text)))
+    return box
+  }
+  function existing(topic) {
+    return state.rows.find((r) => r.topic.toLowerCase() === topic.toLowerCase())
+  }
+  function resetPreview() {
+    by('try-recall').open = false
+    by('try-form').reset()
+    by('try-result').replaceChildren()
+  }
+  by('try-form').onsubmit = async (e) => {
+    e.preventDefault()
+    const query = by('try-query').value
+    const output = by('try-result')
+    const revision = state.revision
+    try {
+      const result = await call({ action: 'preview', query: queryText(query) })
+      if (!panel.open || state?.revision !== revision || query !== by('try-query').value) return
+      output.replaceChildren()
+      if (!result.items.length)
+        output.textContent = result.web
+          ? '联网搜索不附带个人记忆。'
+          : '没有符合问题和授权范围的记忆。'
+      for (const item of result.items) output.append(card(item))
+    } catch (e) {
+      message(e.message)
+    }
+  }
+  by('try-query').oninput = () => by('try-result').replaceChildren()
+  const icons = {
+    'AI 连接与授权': 'M8 11V7a4 4 0 1 1 8 0v4M5 11h14v10H5zM12 15v2',
+    记忆调用记录: 'M3 10a9 9 0 1 1 2 8M3 4v6h6M12 7v6l3 2',
+    比赛演示: 'M3 4h18v13H3zM10 8l5 2.5-5 2.5zM12 17v4m-4 0h8',
+    全部记忆: 'M12 3 2 8l10 5 10-5-10-5Zm-10 9 10 5 10-5M2 16l10 5 10-5',
+    待确认: 'M12 3a9 9 0 1 0 9 9 9 9 0 0 0-9-9Zm0 5v5l3 2',
+    身份: 'M12 3a4 4 0 1 0 0 8 4 4 0 1 0 0-8ZM4 21a8 7 0 0 1 16 0',
+    目标: 'M12 3a9 9 0 1 0 9 9M12 8a4 4 0 1 0 4 4m-4 0 9-9m0 0v4m0-4h-4',
+    偏好: 'M12 21 3.6 12.2A5.6 5.6 0 1 1 12 5.1a5.6 5.6 0 1 1 8.4 7.1Z',
+    工作: 'M4 7h16q2 0 2 2v9q0 2-2 2H4q-2 0-2-2V9q0-2 2-2Zm4 0V4h8v3M2 12q10 4 20 0m-10 1v3',
+    习惯: 'M3 10a9 9 0 0 1 15-5l3 3m0-5v5h-5m5 6a9 9 0 0 1-15 5l-3-3m0 5v-5h5',
+    约束: 'M3 6h5m4 0h9M3 18h10m4 0h4M8 3v6h4V3H8Zm5 12v6h4v-6h-4Z',
+    经历: 'M5 4h14v16H5q-2 0-2-2V6q0-2 2-2Zm2 0v16m4-11h5m-5 4h3',
+  }
+  function buildMenu() {
+    by('library-links').replaceChildren()
+    by('category-links').replaceChildren()
+    by('service-links').replaceChildren()
+    for (const name of [all, review, ...services, ...state.categories]) {
+      const entry = button('', () => navigate(name))
+      entry.dataset.category = name
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+      svg.setAttribute('viewBox', '0 0 24 24')
+      svg.setAttribute('aria-hidden', 'true')
+      const path = document.createElementNS(svg.namespaceURI, 'path')
+      path.setAttribute('d', icons[name] || icons[all])
+      svg.append(path)
+      entry.append(svg, el('span', name), el('small', ''))
+      const zone = services.includes(name)
+        ? 'service-links'
+        : state.categories.includes(name)
+          ? 'category-links'
+          : 'library-links'
+      by(zone).append(entry)
+    }
+  }
+  function navigate(name) {
+    if (panel.dataset.saving) return
+    if (!form.hidden && name !== selected && !confirm('离开编辑，放弃未保存的内容？')) return
+    if (!form.hidden && name === selected) return
+    if (name === demo) {
+      if ((pending || drafts.length) && !confirm('进入比赛会清空本页对话和待确认条目，继续？'))
+        return
+      enterStage()
+      return
+    }
+    selected = name
+    editing = draft = null
+    find.value = ''
+    resetPreview()
+    panel.classList.remove('show-menu')
+    draw()
+    detail.scrollTop = 0
+    by('profile-title').focus({ preventScroll: true })
+  }
+  async function enterStage() {
+    panel.dataset.saving = 'yes'
+    try {
+      await post('enter-stage', {})
+      clearHistory()
+      location.replace('/stage/')
+    } catch {
+      delete panel.dataset.saving
+      message('暂时无法进入比赛演示，请刷新后重试。')
+    }
+  }
+  let viewVersion = 0
+  function drawAccess() {
+    by('cloud-total').textContent = state.rows.filter((r) => r.cloud).length + ' 条'
+    by('tools-total').textContent = state.rows.filter((r) => r.tools).length + ' 条'
+    by('verified').replaceChildren()
+    by('verify-tools').disabled = false
+    by('revoke-access').disabled = !state.rows.some((r) => r.cloud || r.tools)
+    const list = by('access-list')
+    list.replaceChildren()
+    if (!state.rows.length) list.append(button('新增第一条记忆', () => edit()))
+    for (const row of state.rows) {
+      const box = el('article', '')
+      const info = el('div', '')
+      const permissions = [row.cloud && 'DeepSeek', row.tools && 'CLI / MCP'].filter(Boolean)
+      info.append(el('b', screenText(row.topic)), el('small', permissions.join(' · ') || '仅本机'))
+      box.append(
+        info,
+        button('设置', () => edit(row)),
+      )
+      list.append(box)
+    }
+  }
+  by('verify-tools').onclick = async () => {
+    const version = viewVersion
+    const output = by('verified')
+    output.textContent = '正在核对两个本机进程…'
+    by('verify-tools').disabled = true
+    try {
+      const result = await call({ action: 'verify', revision: state.revision })
+      if (version !== viewVersion) return
+      output.textContent = result.allowed
+        ? '读取一致 · CLI 和 MCP 各读取 ' +
+          result.items.length +
+          ' 条' +
+          (result.truncated ? '（部分结果）' : '')
+        : '读取已拒绝 · CLI 和 MCP 均未获得记忆'
+      for (const item of result.items) output.append(card(item))
+    } catch (e) {
+      if (version === viewVersion) output.textContent = e.message
+    } finally {
+      if (version === viewVersion) by('verify-tools').disabled = false
+    }
+  }
+  async function showLog(action = 'activity') {
+    const version = ++viewVersion
+    const list = by('activity-list')
+    list.textContent = '正在读取…'
+    try {
+      const { entries } = await call({ action })
+      if (version !== viewVersion) return
+      list.textContent = entries.length ? '' : '暂无调用记录'
+      by('clear-log').disabled = !entries.length
+      for (const { source, count, at } of entries) {
+        const row = el('div', '')
+        row.append(
+          el('b', source),
+          el('small', new Date(at).toLocaleString('zh-CN')),
+          el('span', count < 0 ? '未授权' : count ? '选用 ' + count + ' 条' : '未匹配'),
+        )
+        list.append(row)
+      }
+    } catch (e) {
+      if (version === viewVersion) list.textContent = e.message
+    }
+  }
+  by('refresh-log').onclick = () => showLog()
+  by('clear-log').onclick = () => {
+    if (confirm('清空本机调用记录？已确认的记忆会保留。')) showLog('clear-activity')
+  }
+  function draw() {
+    viewVersion++
+    form.hidden = true
+    by('profile-list').hidden = false
+    message(error)
+    by('profile-title').textContent = selected
+    for (const entry of panel.querySelectorAll('[data-category]')) {
+      const name = entry.dataset.category
+      const count =
+        name === review
+          ? drafts.length
+          : name === all
+            ? state.rows.length
+            : state.rows.filter((r) => r.category === name).length
+      entry.lastChild.textContent = services.includes(name) ? (name === demo ? '↗' : '') : count
+      entry.setAttribute('aria-current', String(name === selected))
+    }
+    const service = services.includes(selected)
+    by('service-view').hidden = !service
+    by('connections').hidden = selected !== access
+    by('activity').hidden = selected !== log
+    if (service) {
+      by('profile-list').hidden = true
+      message('')
+      if (selected === access) drawAccess()
+      else showLog()
+      return
+    }
+    for (const id of ['library-tools', 'try-recall', 'privacy-controls'])
+      by(id).hidden = selected !== all
+    for (const id of ['record-actions', 'records']) by(id).hidden = selected === review
+    evidence(topics)
+    if (selected !== all) by('recall-used').hidden = true
+    const candidates = by('drafts')
+    candidates.replaceChildren()
+    const shown = drafts.filter(
+      (f) => selected === all || selected === review || f.category === selected,
+    )
+    if (shown.length && selected !== review) candidates.append(el('h3', '等你确认'))
+    if (!shown.length && selected === review)
+      candidates.append(el('p', pending ? '正在提取候选…' : '没有待确认的记忆。'))
+    for (const f of shown) {
+      const box = card(f),
+        old = existing(f.topic)
+      box.append(
+        el('small', old ? '同一主题已有记录，核对后再更新' : f.category + ' · 来自本页输入'),
+      )
+      box.append(
+        button(old ? '核对变化' : '查看并确认', () => edit(old, f)),
+        button('忽略', () => {
+          drafts = drafts.filter((x) => x !== f)
+          draw()
+        }),
+      )
+      candidates.append(box)
+    }
+    by('privatize').disabled = !state.rows.some((r) => r.cloud || r.tools)
+    drawRecords()
+    badge()
+  }
+  function drawRecords() {
+    const records = by('records')
+    records.replaceChildren()
+    const rows = state.rows.filter((r) => selected === all || r.category === selected)
+    find.hidden = !rows.length
+    const norm = (text) => screenText(text).normalize('NFKC').toLowerCase()
+    const query = norm(find.value.trim())
+    const matches = rows.filter((r) => norm(r.topic + ' ' + r.text).includes(query))
+    by('profile-count').textContent = (query ? '搜索结果' : '已确认') + ' · ' + matches.length
+    if (selected === review) return
+    if (!matches.length) {
+      records.append(
+        el(
+          'p',
+          query
+            ? '没有匹配的记忆。'
+            : selected === all
+              ? '还没有长期记忆。可以先添加一条目标、偏好或工作计划。'
+              : '还没有「' + selected + '」记忆。点击新增即可保存到此分类。',
+        ),
+      )
+    }
+    for (const kind of state.categories) {
+      const list = matches.filter((r) => r.category === kind)
+      if (!list.length) continue
+      if (selected === all) records.append(el('h4', kind))
+      for (const r of list) {
+        const box = card(r)
+        const access =
+          [r.cloud ? 'DeepSeek' : '', r.tools ? 'CLI / MCP' : ''].filter(Boolean).join(' · ') ||
+          '仅本机'
+        box.append(el('small', access + '　' + new Date(r.updated).toLocaleDateString('zh-CN')))
+        box.append(
+          button('编辑', () => edit(r)),
+          button('忘记', () => {
+            if (confirm('删除这条记忆并清空近期对话？')) change({ action: 'forget', id: r.id })
+          }),
+        )
+        records.append(box)
+      }
+    }
+  }
+  find.oninput = drawRecords
+  function edit(old, proposal) {
+    viewVersion++
+    by('service-view').hidden = true
+    editing = old
+    draft = proposal
+    const data = draft || old
+    by('profile-list').hidden = true
+    form.hidden = false
+    message('')
+    by('kind').replaceChildren(...state.categories.map((c) => new Option(c, c)))
+    by('kind').value = data?.category || (state.categories.includes(selected) ? selected : '目标')
+    by('topic').value = data?.topic || ''
+    by('note').value = data?.text || ''
+    by('previous').hidden = !old
+    by('previous').textContent = old ? '原记录 · ' + screenText(old.text) : ''
+    by('edit-title').textContent =
+      old && draft ? '同一主题出现新说法' : old ? '编辑记忆' : '确认新记忆'
+    by('cloud').checked = !!old?.cloud && !draft
+    by('tools').checked = !!old?.tools && !draft
+    by('pinned').checked = !!old?.pinned
+    by('save-memory').textContent = old ? '确认替换' : '确认保存'
+    detail.scrollTop = 0
+    by('topic').focus()
+  }
+  async function call(data) {
+    const res = await fetch('/personal', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Studio': document.body.dataset.session },
+      body: JSON.stringify(data),
+    })
+    if (res.status === 400) throw Error((await res.json()).error)
+    if (!res.ok) throw Error('暂时无法读取个人记忆，请刷新页面。')
+    return res.json()
+  }
+  async function change(data) {
+    if (panel.dataset.saving) return
+    panel.dataset.saving = 'yes'
+    try {
+      state = await call({ revision: state.revision, ...data })
+      resetPreview()
+      const remaining = data.action === 'private' ? [] : drafts.filter((d) => d !== draft)
+      clearHistory()
+      drafts = remaining
+      if (data.action === 'save' && selected !== all && selected !== access)
+        selected = data.fact.category
+      find.value = ''
+      detail.scrollTop = 0
+      editing = draft = null
+      draw()
+      message(
+        data.action === 'forget'
+          ? '已忘记这条记忆'
+          : data.action === 'private'
+            ? '已停止对外共享'
+            : '已保存到本机',
+      )
+    } catch (e) {
+      message(e.message)
+    } finally {
+      delete panel.dataset.saving
+    }
+  }
+  async function open(menuFirst = false) {
+    if (panel.open) return
+    window.stopVoiceLoop?.()
+    window.cancelMic?.()
+    reset()
+    by('links').hidePopover?.()
+    form.hidden = true
+    by('profile-list').hidden = true
+    message('正在读取本机记忆…')
+    selected = all
+    menu.setAttribute('aria-expanded', 'true')
+    panel.classList.toggle('show-menu', menuFirst)
+    panel.showModal()
+    try {
+      const snapshot = await call({ action: 'read' })
+      if (!panel.open) return
+      state = snapshot
+      buildMenu()
+      draw()
+      detail.scrollTop = 0
+      if (menuFirst) by('library-links').firstChild.focus({ preventScroll: true })
+    } catch (e) {
+      panel.classList.remove('show-menu')
+      message(e.message)
+    }
+  }
+  form.onsubmit = (e) => {
+    e.preventDefault()
+    const fact = { topic: by('topic').value, category: by('kind').value, text: by('note').value }
+    change({
+      action: 'save',
+      id: editing?.id,
+      fact,
+      cloud: by('cloud').checked,
+      tools: by('tools').checked,
+      pinned: by('pinned').checked,
+    })
+  }
+  by('learn').onchange = () => {
+    if (!by('learn').checked) {
+      clear()
+      draw()
+    }
+  }
+  by('new-memory').onclick = () => edit()
+  by('cancel-edit').onclick = () => {
+    editing = draft = null
+    draw()
+  }
+  by('privatize').onclick = () => {
+    if (confirm('关闭所有记忆的 DeepSeek 和工具授权？')) change({ action: 'private' })
+  }
+  by('revoke-access').onclick = by('privatize').onclick
+  by('clear-history').onclick = async () => {
+    try {
+      await post('clear', {})
+      clearHistory()
+      draw()
+      message('本页对话已清空，已确认记忆保留。')
+    } catch {
+      message('未能清空对话，请刷新。')
+    }
+  }
+  panel.onclose = () => {
+    viewVersion++
+    by('service-view').hidden = true
+    for (const id of ['service-links', 'access-list', 'activity-list', 'verified'])
+      by(id).replaceChildren()
+    menu.setAttribute('aria-expanded', 'false')
+    find.value = ''
+    by('category-links').replaceChildren()
+    by('library-links').replaceChildren()
+    resetPreview()
+    form.reset()
+    editing = draft = null
+    state = null
+    by('records').replaceChildren()
+    by('previous').textContent = ''
+    by('drafts').replaceChildren()
+    by('recall-used').textContent = ''
+  }
+  opener.hidden = false
+  menu.hidden = false
+  opener.onclick = () => open()
+  menu.onclick = () => open(true)
+  by('menu-close').onclick = () => panel.close()
+  by('nav-back').onclick = () => {
+    if (!form.hidden) {
+      editing = draft = null
+      draw()
+      return
+    }
+    panel.classList.add('show-menu')
+    panel.querySelector('[aria-current=true]')?.focus()
+  }
+  panel.addEventListener('click', (e) => {
+    if (e.target !== panel || !form.hidden) return
+    const r = panel.getBoundingClientRect()
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
+      panel.close()
+  })
+  by('memory-close').onclick = () => panel.close()
+  if (local) {
+    by('learn-wrap').hidden = true
+    by('learn-info').textContent =
+      '本机记忆与比赛演示可用。要与星期五对话，请关闭终端服务并重新启动，输入 DeepSeek 密钥。'
+    by('clear-history').hidden = true
+    $('h1').textContent = '管理我的长期记忆'
+    $('form').hidden = true
+    open()
+  }
+})()

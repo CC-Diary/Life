@@ -1,0 +1,20 @@
+{
+  "name": "星期五",
+  "style": "自然男声",
+  "model": "Qwen3-TTS-12Hz-1.7B-VoiceDesign-8bit",
+  "seed": 37,
+  "instruct": "二十八岁左右的成年男性，标准普通话，自然清爽的男声，中音略偏低，音色温和明亮。像和熟悉的同事面对面说话，语气轻松友好，语速适中，咬字清晰，停顿自然。正常说话音量，不刻意压低嗓子，没有播音腔。干净的录音室干声。",
+  "lang_code": "zh",
+  "temperature": 0.45,
+  "max_tokens": 165,
+  "preview": {
+    "file": "friday/preview.wav",
+    "text": "早上好，我是星期五。今天有什么安排？我们可以一起理一理。"
+  },
+  "narration": {
+    "model": "openbmb/VoxCPM2",
+    "referenceSha256": "c58fced8d579452ea4e2414e12ad32dc4fa1c46f094b1c8716d94f6ce4986dd3",
+    "guidance": 2,
+    "steps": 5
+  }
+}
