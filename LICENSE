@@ -1,0 +1,51 @@
+Copyright (c) 2026 CC-Diary. All Rights Reserved.
+
+版权所有 (c) 2026 CC-Diary。保留所有权利。
+
+1. Proprietary Source-Available Notice / 专有源码声明
+   This repository and its original source code, documentation, UI design, and
+   related materials (collectively, the "Software") are the proprietary property
+   of CC-Diary.
+
+   本仓库中的原创源代码、文档、界面设计及相关材料（统称“本软件”）均归
+   CC-Diary 所有。
+
+2. Restrictions / 使用限制
+   Without prior written permission from CC-Diary, you may not:
+   - copy, redistribute, sublicense, sell, rent, or commercially exploit the
+     Software in whole or in part;
+   - modify, adapt, or publish derivative works based on the Software;
+   - use the Software to provide commercial products or hosted services.
+
+   未经 CC-Diary 事先书面许可，任何人不得：
+   - 以任何形式全部或部分复制、再分发、转授权、出售、出租或用于商业用途；
+   - 基于本软件进行修改、改编或公开发布衍生作品；
+   - 将本软件用于提供商业产品或对外托管服务。
+
+   Viewing this repository on GitHub (if made public) is permitted for evaluation
+   and reference only and does not grant any license or right under copyright,
+   patent, or trademark law.
+
+   如本仓库对外公开，仅允许在 GitHub 上查阅与评估，不构成任何著作权、专利权或
+   商标权项下的许可或授权。
+
+3. Third-Party Components / 第三方组件说明
+   This notice applies only to original works authored by CC-Diary in this
+   repository. Third-party open-source components, dependencies, and license
+   notices (including files under `studio/licenses/`) remain governed by their
+   respective original licenses.
+
+   本声明仅适用于本仓库中由 CC-Diary 创作的原创内容。本仓库所引用或提及的第三
+   方开源组件、依赖库及许可文件（包括 `studio/licenses/` 下的许可文本）仍受其各
+   自原有许可证约束。
+
+4. Disclaimer / 免责声明
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM,
+   DAMAGES, OR OTHER LIABILITY ARISING FROM THE SOFTWARE.
+
+   本软件按“现状”提供，不附带任何明示或默示担保。在任何情况下，版权持有人均不
+   对因使用本软件产生的任何索赔、损害或其他责任承担义务。
+
+For commercial licensing or authorization inquiries, please contact CC-Diary.
+如需商业授权或合作许可，请联系 CC-Diary。
