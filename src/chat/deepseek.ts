@@ -3,7 +3,7 @@ import type { Provider } from '../inference/runtime.ts'
 export const model = 'deepseek-flash'
 export const endpoint = 'https://api.deepseek.com/chat/completions'
 export const system =
-  '你是星期五，LifeOS 的中文个人助手。用简明自然的中文回答当前问题。历史对话仅供参考。你没有工具权限，不要声称已执行操作。'
+  '你是 LifeOS 的中文个人决策与记忆助手。用简明自然的中文回答当前问题。历史对话仅供参考。你没有工具权限，不要声称已执行操作。'
 export const peakRate = { input: 2, output: 8 } as const // micro-yuan per token, cache miss
 
 function parseReply(value: unknown) {

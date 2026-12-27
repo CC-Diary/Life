@@ -111,7 +111,7 @@ import {
 import { assembleRelease, verifyRelease } from './package_release.mjs'
 import { createHash } from 'node:crypto'
 
-test('星期五固定使用已选定的自然男声和同一份参考音频', () => {
+test('LifeOS 固定使用已选定的自然男声和同一份参考音频', () => {
   const folder = new URL('../voices/', import.meta.url)
   const voice = JSON.parse(readFileSync(new URL('default.json', folder), 'utf8'))
   assert.equal(voice.style, '自然男声')

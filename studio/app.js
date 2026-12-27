@@ -22,7 +22,7 @@ window.stopVoiceLoop = () => {
   reopenTimer = null
 }
 const waveform = new Uint8Array(512)
-window.fridayLevel = () => {
+window.lifeosLevel = () => {
   if (window.micPower?.()) return window.micPower() || 0
   if (!meter) return 0
   meter.getByteTimeDomainData(waveform)
@@ -305,7 +305,7 @@ window.addEventListener('keydown', (e) => {
     case 'm':
       if (!current) {
         speech = !speech
-        input.placeholder = speech ? '问问星期五' : '仅字幕'
+        input.placeholder = speech ? '问问 LifeOS' : '仅字幕'
       }
       break
     case 'c':

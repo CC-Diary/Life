@@ -533,7 +533,7 @@
   if (local) {
     by('learn-wrap').hidden = true
     by('learn-info').textContent =
-      '本机记忆与比赛演示可用。要与星期五对话，请关闭终端服务并重新启动，输入 DeepSeek 密钥。'
+      '本机记忆与比赛演示可用。要开启云端对话，请关闭终端服务并重新启动，输入 DeepSeek 密钥。'
     by('clear-history').hidden = true
     $('h1').textContent = '管理我的长期记忆'
     $('form').hidden = true

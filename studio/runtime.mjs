@@ -186,7 +186,7 @@ export function diagnoseStartup({
       action: 'open',
       code: 'current_running',
       url: `${p4319.baseUrl}/`,
-      message: '新版星期五已在 4319 运行，正在打开页面。',
+      message: '新版 LifeOS 服务已在 4319 运行，正在打开页面。',
       warnings: [...new Set(warnings)],
     }
   }
@@ -197,7 +197,7 @@ export function diagnoseStartup({
         action: 'open',
         code: 'preview_running',
         url: `${p4320.baseUrl}/`,
-        message: '4319 正在运行旧版星期五（已保留原会话与密钥），4320 新版临时代理已就绪，正在打开 4320。',
+        message: '4319 正在运行旧版 LifeOS 服务（已保留原会话与密钥），4320 新版临时代理已就绪，正在打开 4320。',
         warnings: [...new Set(warnings)],
       }
     }
@@ -207,7 +207,7 @@ export function diagnoseStartup({
         code: 'legacy_4319_need_preview',
         url: 'http://127.0.0.1:4320/',
         message:
-          '检测到 4319 运行的是旧版星期五（缺少新版能力或麦克风）。为保留旧会话与已有密钥，不会关闭 4319，将在 4320 启动新版临时代理。',
+          '检测到 4319 运行的是旧版 LifeOS 服务（缺少新版能力或麦克风）。为保留旧会话与已有密钥，不会关闭 4319，将在 4320 启动新版临时代理。',
         warnings: [...new Set(warnings)],
       }
     }
@@ -216,7 +216,7 @@ export function diagnoseStartup({
       code: 'legacy_4319_and_4320_conflict',
       url: '',
       message:
-        '4319 正在运行旧版星期五，且 4320 端口已被其他程序占用。未关闭任何进程；请释放 4320 端口，或在确认新密钥可用后重启 4319。',
+        '4319 正在运行旧版 LifeOS 服务，且 4320 端口已被其他程序占用。未关闭任何进程；请释放 4320 端口，或在确认新密钥可用后重启 4319。',
       warnings: [...new Set(warnings)],
     }
   }
@@ -227,7 +227,7 @@ export function diagnoseStartup({
       code: 'port_4319_conflict',
       url: '',
       message:
-        '127.0.0.1:4319 端口已被其他程序占用（非星期五服务）。未关闭任何进程，请先检查并释放 4319 端口。',
+        '127.0.0.1:4319 端口已被其他程序占用（非 LifeOS 服务）。未关闭任何进程，请先检查并释放 4319 端口。',
       warnings: [...new Set(warnings)],
     }
   }
@@ -248,8 +248,8 @@ export function diagnoseStartup({
     code: 'ready_to_start',
     url: 'http://127.0.0.1:4319/',
     message: voiceRuntime?.ok
-      ? '运行环境检查通过，准备启动新版星期五（4319）。'
-      : '未检测到独立语音环境，将以纯文字与字幕模式启动新版星期五（4319）。',
+      ? '运行环境检查通过，准备启动新版 LifeOS 服务（4319）。'
+      : '未检测到独立语音环境，将以纯文字与字幕模式启动新版 LifeOS 服务（4319）。',
     warnings: [...new Set(warnings)],
   }
 }

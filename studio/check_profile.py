@@ -168,7 +168,7 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as pw:
         page.click('#verify-tools')
         expect(page.locator('#verified')).to_contain_text('完成短片并参展')
         page.click('[data-category="记忆调用记录"]')
-        for name in ['星期五','CLI','MCP']:
+        for name in ['LifeOS','CLI','MCP']:
             expect(page.locator('#activity-list')).to_contain_text(name)
         expect(page.locator('#activity-list')).not_to_contain_text('短片')
         shot('activity')

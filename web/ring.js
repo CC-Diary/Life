@@ -58,7 +58,7 @@
     const t = motion.checked ? now * 0.001 : 0
     const elapsed = (now - origin) * 0.001
     assembling = assembling && elapsed < 2.4
-    const volume = motion.checked ? window.fridayLevel?.() || 0 : 0
+    const volume = motion.checked ? window.lifeosLevel?.() || 0 : 0
     power += (volume - power) * (1 - Math.exp(-dt * (volume > power ? 14 : 7)))
     if (!motion.checked) power = 0
     ctx.fillStyle = '#050505'

@@ -5,7 +5,7 @@ script = """
 globalThis.fetch=async(url,options)=>{
  if (url!=='https://api.deepseek.com/chat/completions')throw Error()
  const {messages}=JSON.parse(options.body)
- const text=messages.some(m=>m.role==='assistant')?'可以，接着说。':'你好，我是星期五。今天有什么安排？'
+ const text=messages.some(m=>m.role==='assistant')?'可以，接着说。':'你好，我是 LifeOS 个人助手。今天有什么安排？'
  return new Response('data: '+JSON.stringify({choices:[{delta:{content:text},finish_reason:'stop'}]})+'\\n\\ndata: [DONE]\\n\\n')
 }
 await import('./server.mjs')
@@ -31,7 +31,7 @@ with subprocess.Popen(['node','--input-type=module','-e',script],env={**os.envir
                 page.wait_for_selector('#caption span',timeout=15000)
                 print('caption',page.inner_text('#caption'),time.time()-start,flush=True)
                 for _ in range(100):
-                    if page.evaluate('window.fridayLevel()')>0.02: break
+                    if page.evaluate('window.lifeosLevel()')>0.02: break
                     page.wait_for_timeout(30)
                 else: raise AssertionError('No sound')
                 print('sound',time.time()-start,flush=True)

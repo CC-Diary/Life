@@ -20,7 +20,7 @@ def transcribe(line):
     segments, _ = model.transcribe(
         samples, language="zh", beam_size=1, condition_on_previous_text=False,
         vad_filter=True, vad_parameters={"min_silence_duration_ms": 550},
-        initial_prompt="你好，星期五。", max_new_tokens=300,
+        initial_prompt="你好，请说。", max_new_tokens=300,
     )
     return "".join(s.text for s in segments if s.no_speech_prob < 0.65
                    and s.avg_logprob > -1.05).strip()

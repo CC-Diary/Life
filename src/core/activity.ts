@@ -26,7 +26,7 @@ export function openActivity() {
 }
 
 // No queries, memory contents, IDs or conversation text. -1 denotes denial.
-export function recordAccess(source: 'CLI' | 'MCP' | '星期五', count: number) {
+export function recordAccess(source: 'CLI' | 'MCP' | 'LifeOS', count: number) {
   if (!existsSync(activityFile())) return
   let db
   try {

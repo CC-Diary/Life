@@ -296,7 +296,7 @@ const server = createServer(async (req, res) => {
         search,
         recall: (query) => {
           const selected = profile().recall(query)
-          recordAccess('星期五', selected.length)
+          recordAccess('LifeOS', selected.length)
           return selected
         },
       })
@@ -339,7 +339,7 @@ server.on('error', (err) => {
       `${origin} 端口已被其他进程占用。为避免误关现有会话，本程序不会强行结束旧进程，请检查端口占用后重试。`,
     )
   } else {
-    console.error('星期五服务启动失败：', err?.message || err)
+    console.error('LifeOS 服务启动失败：', err?.message || err)
   }
   process.exit(1)
 })
@@ -353,7 +353,7 @@ server.listen(4319, '127.0.0.1', () => {
     console.log(voiceState.message)
     return
   }
-  console.log(origin, 'DeepSeek · 提问及相关资料摘要会发送至云端。正在预热星期五男声…')
+  console.log(origin, 'DeepSeek · 提问及相关资料摘要会发送至云端。正在预热本机男声…')
   warm().ready.then((ok) => {
     voiceState.ready = ok
     voiceState.code = ok ? 'ready' : 'unavailable'

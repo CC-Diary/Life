@@ -64,7 +64,7 @@ export const RELEASE_WHITELIST = [
   'studio/tempo.py',
   'studio/tools.mjs',
   'studio/web.mjs',
-  'studio/启动星期五.command',
+  'studio/启动LifeOS.command',
 ]
 
 export const EXCLUDED_ITEMS = [

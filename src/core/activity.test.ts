@@ -39,7 +39,7 @@ test('调用记录仅存时间、渠道和条数，保留最近 50 次，独立�
     assert.deepEqual(Object.keys(row), ['at', 'source', 'count'])
     assert.equal(row.count, 1)
   }
-  for (let i = 0; i < 52; i++) recordAccess('星期五', i % 4)
+  for (let i = 0; i < 52; i++) recordAccess('LifeOS', i % 4)
   assert.equal(log.list().length, 50)
   assert.equal(log.list().at(-1)?.count, 2)
   log.clear()

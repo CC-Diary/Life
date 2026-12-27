@@ -11,12 +11,12 @@ import time
 from tempo import faster, spoken
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src/live'))
-import voice as friday
+import voice as speaker
 import numpy as np
 import torch
 
-pipe = friday.pipe
-engine, prompt, config, seed = friday.load_voice()
+pipe = speaker.pipe
+engine, prompt, config, seed = speaker.load_voice()
 CHUNK_BYTES = 65536
 
 

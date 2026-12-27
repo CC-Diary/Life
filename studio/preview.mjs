@@ -131,7 +131,7 @@ server.on('error', (err) => {
       `${origin} 端口已被其他进程占用。未关闭任何进程，请释放 4320 端口后重试。`,
     )
   } else {
-    console.error('星期五临时代理启动失败：', err?.message || err)
+    console.error('LifeOS 临时代理启动失败：', err?.message || err)
   }
   process.exit(1)
 })
