@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { readFileSync } from 'node:fs'
 import { compare, facts, openStage, question, context } from './store.ts'
+import { simulateDecision } from '../simulation/engine.ts'
 import { verifyPair } from './probe.ts'
 import { deepSeek, peakRate } from '../chat/deepseek.ts'
 import { Budget } from '../inference/runtime.ts'
@@ -17,7 +18,23 @@ export function stageHandler(db: ReturnType<typeof openStage>, key?: string, stu
   ])
   const view = () => {
     const s = db.state()
-    return { ...s, question, facts: facts(s), result: compare(s), online: !!provider }
+    const currentFacts = facts(s)
+    return {
+      ...s,
+      question,
+      facts: currentFacts,
+      result: compare(s),
+      simulation: simulateDecision({
+        question,
+        allowed: Boolean(s.allowed),
+        monthlyTarget: 6000,
+        unitNetIncome: 500,
+        leads: 20,
+        paid: s.paid,
+        facts: currentFacts,
+      }),
+      online: !!provider,
+    }
   }
   return async (req: IncomingMessage, res: ServerResponse) => {
     res.setHeader('cache-control', 'no-store')

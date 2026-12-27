@@ -35,6 +35,7 @@ function render(s) {
   $('#baseline').hidden = !s.allowed
   $('#title').textContent = s.result.title
   $('#detail').textContent = s.result.detail
+  renderBranches(s.simulation)
   $('#meter').hidden = !s.allowed
   $('#ticks').replaceChildren(
     ...Array.from({ length: s.result.needed || 0 }, (_, i) => {
@@ -54,6 +55,69 @@ function render(s) {
   $('#ai').hidden = !s.online
   $('#answer').hidden = true
   $('#answer').textContent = ''
+}
+function renderBranches(sim) {
+  const box = $('#branches')
+  if (!box) return
+  if (!sim || !Array.isArray(sim.branches)) {
+    box.replaceChildren()
+    return
+  }
+  box.replaceChildren(
+    ...sim.branches.map((b) => {
+      const card = document.createElement('details')
+      card.className = 'branch' + (b.recommended ? ' recommended' : '')
+      card.open = Boolean(b.recommended)
+
+      const sum = document.createElement('summary')
+      const head = document.createElement('div')
+      head.className = 'branch-head'
+      const agent = document.createElement('span')
+      agent.className = 'branch-agent'
+      agent.textContent = b.agent
+      const badges = document.createElement('span')
+      badges.className = 'branch-badges'
+      if (b.recommended) {
+        const rec = document.createElement('em')
+        rec.className = 'badge rec'
+        rec.textContent = '当前推荐'
+        badges.append(rec)
+      }
+      const risk = document.createElement('em')
+      risk.className = 'badge risk-' + b.risk
+      risk.textContent = b.riskLabel
+      badges.append(risk)
+      head.append(agent, badges)
+
+      const title = document.createElement('strong')
+      title.className = 'branch-title'
+      title.textContent = b.title
+      sum.append(head, title)
+
+      const body = document.createElement('div')
+      body.className = 'branch-body'
+      const rows = [
+        ['收益预期', b.expectedReturn],
+        ['时间/现金流', b.timeAndCash],
+        ['推演依据', b.summary],
+        ['主要风险', (b.risks || []).join('；')],
+        ['建议动作', b.nextAction],
+        ['结果回流', b.feedbackRule],
+      ]
+      for (const [k, v] of rows) {
+        const line = document.createElement('div')
+        line.className = 'branch-row'
+        const label = document.createElement('small')
+        label.textContent = k
+        const val = document.createElement('span')
+        val.textContent = v
+        line.append(label, val)
+        body.append(line)
+      }
+      card.append(sum, body)
+      return card
+    }),
+  )
 }
 async function request(action, paid) {
   const notice = $('#notice')
