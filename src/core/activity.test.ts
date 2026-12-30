@@ -21,7 +21,7 @@ test('调用记录仅存时间、渠道和条数，保留最近 50 次，独立�
     stage.close()
     delete process.env.LIFEOS_PERSONAL_DIR
     delete process.env.LIFEOS_STAGE_DIR
-    rmSync(dir, { recursive: true, force: true })
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
   const query = { section: 'memory', query: '我的画像' }
   const original = profile.change({

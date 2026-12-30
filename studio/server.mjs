@@ -7,6 +7,10 @@ import { warm, streamVoice, stopWorker, prefetchVoice, cancelPrefetch } from './
 import { STUDIO_SERVICE, STUDIO_VERSION, checkVoiceRuntime } from './runtime.mjs'
 import { resolveDataSource } from './tools.mjs'
 import { stageHandler } from '../src/stage/handler.ts'
+import { createReview } from '../src/simulation/review.ts'
+import { decision, inputsFromMemory } from '../src/simulation/personal.ts'
+import { ScenarioError } from '../src/simulation/engine.ts'
+import { deepSeek } from '../src/chat/deepseek.ts'
 import { openStage } from '../src/stage/store.ts'
 import { verifyPair } from '../src/stage/probe.ts'
 import { openActivity, recordAccess } from '../src/core/activity.ts'
@@ -24,6 +28,7 @@ if (!key && !profileOnly) {
 }
 const generate = key ? provider({ key }) : null
 const search = !key || process.env.STUDIO_WEB_SEARCH === '0' ? null : searchProvider({ key })
+const reviewDecision = key ? createReview(deepSeek(key)) : null
 let personal, activity, stage, handleStage
 function profile() {
   personal ??= openPersonal()
@@ -86,6 +91,7 @@ const assets = new Map(
 const sessions = new Map()
 let active = null
 function wipe(session) {
+  session.review?.abort()
   session.history = []
   session.candidate = null
   session.extracting?.abort()
@@ -146,7 +152,11 @@ const server = createServer(async (req, res) => {
         )
       }
       const page = req.url === '/'
-      const file = page ? 'index.html' : assets.get(req.url)
+      const file = page
+        ? 'index.html'
+        : req.url === '/decision.js'
+          ? '../web/decision.js'
+          : assets.get(req.url)
       if (!file) return fail(404)
       let data = await readFile(new URL(file, import.meta.url), 'utf8')
       if (page) {
@@ -197,6 +207,32 @@ const server = createServer(async (req, res) => {
     if (req.url === '/personal') {
       try {
         const personal = profile()
+        if (body.action === 'decision-inputs') {
+          const snapshot = personal.read()
+          if (body.revision !== snapshot.revision)
+            throw new MemoryError('记忆已变化，请重新打开面板。')
+          const items = inputsFromMemory(snapshot)
+          recordAccess('经营推演', items.length)
+          return json({ items })
+        }
+        if (body.action === 'decision' || body.action === 'decision-review') {
+          const data = decision(personal.read(), body.revision, body.input, body.question)
+          if (body.action === 'decision') return json(data)
+          if (!reviewDecision || body.confirm !== true)
+            throw new MemoryError('请先确认模型复核范围。')
+          if (session.review) throw new MemoryError('正在复核，请稍候。')
+          const controller = new AbortController()
+          session.review = controller
+          try {
+            const signal = AbortSignal.any([controller.signal, abort.signal])
+            const report = await reviewDecision(body.question, body.input, signal)
+            if (personal.read().revision !== body.revision || signal.aborted)
+              throw new MemoryError('授权已变化，请重新推演。')
+            return json(report)
+          } finally {
+            session.review = null
+          }
+        }
         if (body.action === 'verify') return json(await verifyTools(body.revision))
         if (body.action === 'activity' || body.action === 'clear-activity') {
           if (!activity) throw new MemoryError('调用记录暂不可用，请检查本机目录。')
@@ -215,7 +251,8 @@ const server = createServer(async (req, res) => {
         for (const s of sessions.values()) wipe(s)
         return json({ ...snapshot, categories })
       } catch (e) {
-        if (e instanceof MemoryError) return json({ error: e.message }, 400)
+        if (e instanceof MemoryError || e instanceof ScenarioError)
+          return json({ error: e.message }, 400)
         throw e
       }
     }

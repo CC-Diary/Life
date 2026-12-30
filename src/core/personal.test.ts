@@ -8,20 +8,31 @@ import { openPersonal, readPersonal, rankPersonal, validateFact } from './person
 
 function temp(t: TestContext) {
   const dir = mkdtempSync(join(tmpdir(), 'lifeos-personal-'))
-  t.after(() => rmSync(dir, { recursive: true, force: true }))
-  return join(dir, 'profile.sqlite')
+  let tracked: ReturnType<typeof openPersonal> | undefined
+  t.after(() => {
+    tracked?.close()
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+  })
+  return {
+    file: join(dir, 'profile.sqlite'),
+    track(db: ReturnType<typeof openPersonal>) {
+      tracked = db
+    },
+  }
 }
 const fact = { category: '目标', topic: '月收入目标', text: '我希望月收入达到八千元' }
 const q = { section: 'memory', query: '月收入目标' }
 test('个人库独立、默认私有，重启保留，旧页面不能覆盖，重复主题必须确认', (t) => {
-  const file = temp(t)
+  const temporary = temp(t)
+  const file = temporary.file
   let db = openPersonal(file)
+  temporary.track(db)
   assert.deepEqual(db.read(), { revision: 0, rows: [] })
-  assert.equal(statSync(file).mode & 0o777, 0o600)
+  if (process.platform !== 'win32') assert.equal(statSync(file).mode & 0o777, 0o600)
   const first = db.change({ action: 'save', revision: 0, fact })
   db.close()
   db = openPersonal(file)
-  t.after(() => db.close())
+  temporary.track(db)
   assert.deepEqual(db.read(), first)
   assert.deepEqual(db.recall(q.query), [])
   assert.throws(() => readPersonal(q, file), /未授权/)
@@ -39,9 +50,10 @@ test('个人库独立、默认私有，重启保留，旧页面不能覆盖，�
   assert.deepEqual(db.recall(q.query), [])
 })
 test('跨进程验证，工具不能读取只给模型的条目，一键收回即时生效', (t) => {
-  const file = temp(t)
+  const temporary = temp(t)
+  const file = temporary.file
   const db = openPersonal(file)
-  t.after(() => db.close())
+  temporary.track(db)
   db.change({ action: 'save', revision: 0, fact, tools: true })
   db.change({
     action: 'save',

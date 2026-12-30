@@ -6,6 +6,7 @@
     <title>LifeOS · 个人决策实验室</title>
     <link rel="stylesheet" href="stage.css" />
     <script src="ring.js" defer></script>
+    <script src="decision.js" defer></script>
     <script src="stage.js" defer></script>
   </head>
   <body>
@@ -35,35 +36,39 @@
       </section>
       <section class="grid">
         <article>
-          <h2>我的记忆 <span id="version"></span></h2>
+          <h2>案例资料 <span id="version"></span></h2>
           <div id="facts"></div>
           <form id="change" hidden>
-            <label for="paid">20 人报名，其中几人实际付费？</label>
+            <div class="scenario-fields"></div>
+            <small>切换场景会载入虚构示例，确认后保存。请勿填写个人资料。</small>
             <div class="edit">
-              <input type="number" id="paid" min="0" max="20" step="1" required value="8" /><button
-                type="submit"
-              >
-                确认更新</button
-              ><button type="button" id="cancel">取消</button>
+              <button type="submit">确认更新</button>
+              <button type="button" id="cancel">取消</button>
             </div>
-            <small>确认前，两个工具都只能读到原版本。</small>
+            <small>付费人数未核实时可留空。确认前，两个工具都只能读到原版本。</small>
           </form>
           <div class="row">
-            <button id="share" class="primary">授权使用这三条记忆　→</button
-            ><button id="edit" hidden>核实付费人数</button>
+            <button id="share" class="primary">授权使用这三条案例资料　→</button
+            ><button id="edit" hidden>编辑经营参数</button>
           </div>
         </article>
         <article class="result" aria-live="polite">
-          <h2>决策对照 <span id="mode">多 Agent 平行推演</span></h2>
-          <div id="baseline" hidden>未提供资料　先兼职试课，了解需求。</div>
+          <h2>决策对照 <span id="mode">三策略规则推演</span></h2>
+          <div id="baseline" hidden>仅按本期数据估算，未核实的付费不计作零。</div>
           <h3 id="title">正在读取案例…</h3>
           <div id="meter" hidden>
+            <div id="metrics" class="metrics"></div>
             <div id="ticks"></div>
             <small id="numbers"></small>
           </div>
           <p id="detail"></p>
-          <div id="branches" class="branches" aria-label="多 Agent 平行推演分支"></div>
-          <button id="ai" hidden>用 DeepSeek 复核</button>
+          <small id="calculation" hidden>净收入按有效付费扣除固定成本计算。现金底线为一次性投入加三个月固定成本。回收期假设月净收入稳定。</small>
+          <div id="branches" class="branches" aria-label="三种经营策略的规则推演分支"></div>
+          <div class="row">
+            <button id="ai" hidden>DeepSeek 简评</button>
+            <button id="review" hidden>三角色推演与复核</button>
+          </div>
+          <div id="role-result" role="status"></div>
           <div id="answer" hidden></div>
         </article>
       </section>
@@ -73,7 +78,7 @@
           <button id="verify">运行双端验证　↗</button>
         </div>
         <p id="check">启动两个独立进程，检查它们实际能读到什么。</p>
-        <details hidden>
+        <details id="verification" hidden>
           <summary>查看两端原始结果</summary>
           <div class="outputs">
             <pre id="cli"></pre>

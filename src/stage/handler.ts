@@ -1,23 +1,28 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { readFileSync } from 'node:fs'
-import { compare, facts, openStage, question, context } from './store.ts'
-import { simulateDecision } from '../simulation/engine.ts'
+import { compare, facts, openStage, context } from './store.ts'
+import { cases, defaults, simulateDecision, ScenarioError } from '../simulation/engine.ts'
 import { verifyPair } from './probe.ts'
 import { deepSeek, peakRate } from '../chat/deepseek.ts'
+import { createReview } from '../simulation/review.ts'
 import { Budget } from '../inference/runtime.ts'
 export function stageHandler(db: ReturnType<typeof openStage>, key?: string, studio = false) {
   const provider = key ? deepSeek(key) : null
 
   const budget = new Budget(100000)
+  const review = provider && createReview(provider, budget)
+  const inFlight = new Set<AbortController>()
   const host = studio ? '127.0.0.1:4319' : '127.0.0.1:4318'
   const assets = new Map([
     ['/', 'stage/index.html'],
+    ['/decision.js', 'decision.js'],
     ['/ring.js', 'ring.js'],
     ['/stage.js', 'stage/stage.js'],
     ['/stage.css', 'stage/stage.css'],
   ])
   const view = () => {
     const s = db.state()
+    const question = cases[s.scenario].question
     const currentFacts = facts(s)
     return {
       ...s,
@@ -25,12 +30,9 @@ export function stageHandler(db: ReturnType<typeof openStage>, key?: string, stu
       facts: currentFacts,
       result: compare(s),
       simulation: simulateDecision({
+        ...s,
         question,
         allowed: Boolean(s.allowed),
-        monthlyTarget: 6000,
-        unitNetIncome: 500,
-        leads: 20,
-        paid: s.paid,
         facts: currentFacts,
       }),
       online: !!provider,
@@ -77,7 +79,8 @@ export function stageHandler(db: ReturnType<typeof openStage>, key?: string, stu
         body += chunk
         if (body.length > 1024) return send(413, {})
       }
-      const { action, version, paid } = JSON.parse(body)
+      const payload = JSON.parse(body)
+      const { action, version } = payload
       const s = db.state()
       if (version !== s.version) return send(409, { error: '演示已更新，请刷新' })
       if (action === 'verify') {
@@ -86,6 +89,25 @@ export function stageHandler(db: ReturnType<typeof openStage>, key?: string, stu
         if (db.state().version !== s.version) return send(409, { error: '已变更，请重试' })
         if (!matches) throw Error('检查未通过')
         return send(200, { cli, mcp })
+      }
+      const question = cases[s.scenario].question
+      if (action === 'review') {
+        if (!s.allowed) return send(403, { error: '请先授权案例资料' })
+        if (!review) return send(400, { error: '未配置模型，离线演算可用' })
+        const controller = new AbortController()
+        inFlight.add(controller)
+        res.once('close', () => controller.abort())
+        try {
+          const report = await review(question, s, controller.signal).catch((error) => {
+            if (controller.signal.aborted) return null
+            throw error
+          })
+          if (!report || db.state().version !== version)
+            return send(409, { error: '案例已变化，请重新推演' })
+          return send(200, report)
+        } finally {
+          inFlight.delete(controller)
+        }
       }
       if (action === 'model') {
         if (!provider) return send(400, { error: '未配置模型，离线演算可用' })
@@ -103,13 +125,20 @@ export function stageHandler(db: ReturnType<typeof openStage>, key?: string, stu
         if (db.state().version !== s.version) return send(409, { error: '已变更，请重试' })
         return send(200, { text: result.text })
       }
-      db.change(action, version, paid)
+      const fields = Object.fromEntries(
+        Object.keys(defaults)
+          .filter((name) => Object.hasOwn(payload, name))
+          .map((name) => [name, payload[name]]),
+      )
+      db.change(action, version, fields)
+      for (const job of inFlight) job.abort()
       send(200, view())
     } catch (err) {
       send(400, {
         error:
-          err instanceof Error &&
-          /^(付费|演示|未授权|预算|请求过于|账户余额|密钥|模型|无法连接)/.test(err.message)
+          err instanceof ScenarioError ||
+          (err instanceof Error &&
+            /^(演示|未授权|预算|请求过于|账户余额|密钥|模型|无法连接)/.test(err.message))
             ? err.message
             : '操作未完成，请刷新重试',
       })

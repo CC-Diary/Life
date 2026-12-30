@@ -8,8 +8,10 @@ if (location.pathname === '/stage/') {
   }
   document.title = 'LifeOS · 比赛演示'
 }
+const editor = LifeDecision.editor($('.scenario-fields'))
 let current
-function render(s) {
+function render(s, edited = false) {
+  const previous = current
   current = s
   $('#version').textContent = 'v' + s.version + '　' + (s.allowed ? '已授权' : '仅本人')
   $('.eyebrow').textContent = s.allowed
@@ -26,31 +28,56 @@ function render(s) {
       return row
     }),
   )
-  $('#share').textContent = s.allowed ? '撤销授权' : '授权使用这三条记忆　→'
+  $('#share').textContent = s.allowed ? '撤销授权' : '授权使用这三条案例资料　→'
   $('#share').classList.toggle('primary', !s.allowed)
   $('#edit').hidden = !s.allowed
-  $('#edit').textContent = s.paid === null ? '核实付费人数' : '修改付费人数'
+  $('#edit').textContent = '编辑经营参数'
   $('#change').hidden = true
-  $('#paid').value = s.paid ?? 8
-  $('#baseline').hidden = !s.allowed
-  $('#title').textContent = s.result.title
+  editor.fill(s)
+  $('h1').textContent = s.question
+  $('#review').hidden = !s.online || !s.allowed
+  $('#role-result').replaceChildren()
+  $('#calculation').hidden = !s.allowed
+  $('#metrics').replaceChildren()
+  if (s.allowed) LifeDecision.metrics($('#metrics'), s.result)
+  const baseline = $('#baseline')
+  baseline.hidden = !s.allowed
+  baseline.textContent = '仅按本期数据估算，未核实的付费不计作零。'
+  if (
+    edited &&
+    s.allowed &&
+    previous?.allowed &&
+    previous.scenario === s.scenario &&
+    previous.result.amount !== null &&
+    s.result.amount !== null
+  ) {
+    const delta = s.result.amount - previous.result.amount
+    baseline.textContent =
+      '与上次测算相比，月净收入' +
+      (delta === 0
+        ? '不变。'
+        : (delta > 0 ? '增加 ' : '减少 ') + Math.abs(delta).toLocaleString('zh-CN') + ' 元。')
+  }
+  $('#title').textContent =
+    s.result.reached && s.result.cashWarning ? '收入达标，暂缓加码' : s.result.title
   $('#detail').textContent = s.result.detail
   renderBranches(s.simulation)
   $('#meter').hidden = !s.allowed
+  const ticks = Math.min(s.result.needed || 0, 40)
+  const progress =
+    s.result.retained && ticks ? Math.floor((s.result.retained * ticks) / s.result.needed) : 0
   $('#ticks').replaceChildren(
-    ...Array.from({ length: s.result.needed || 0 }, (_, i) => {
+    ...Array.from({ length: ticks }, (_, i) => {
       const tick = document.createElement('i')
-      if (i < s.paid) tick.className = 'lit'
+      if (i < progress) tick.className = 'lit'
       return tick
     }),
   )
-  $('#numbers').textContent =
-    (s.paid === null ? '待核实' : s.paid + ' 人付费 · 预计净收入 ' + s.result.amount + ' 元') +
-    '　/　目标 ' +
-    s.result.needed +
-    ' 人'
+  $('#numbers').textContent = s.allowed
+    ? '有效付费 ' + (s.result.retained ?? '待核实') + ' / 目标 ' + s.result.needed + ' 人'
+    : ''
   $('#check').textContent = '启动两个独立进程，检查它们实际能读到什么。'
-  $('details').hidden = true
+  $('#verification').hidden = true
   $('#cli').textContent = $('#mcp').textContent = ''
   $('#ai').hidden = !s.online
   $('#answer').hidden = true
@@ -119,13 +146,13 @@ function renderBranches(sim) {
     }),
   )
 }
-async function request(action, paid) {
+async function request(action, input) {
   const notice = $('#notice')
   notice.textContent = ''
   document.querySelectorAll('button').forEach((b) => (b.disabled = true))
   try {
     if (typeof localRequest === 'function') {
-      render(await localRequest(action, paid))
+      render(await localRequest(action, input))
       return
     }
     const res = await fetch(
@@ -134,7 +161,7 @@ async function request(action, paid) {
         ? {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action, version: current.version, paid }),
+            body: JSON.stringify({ action, version: current.version, ...input }),
           }
         : {},
     )
@@ -142,17 +169,20 @@ async function request(action, paid) {
     if (!res.ok) throw Error(data.error || '操作失败')
     if (action === 'verify') {
       $('#check').textContent = data.cli
-        ? '读取一致 · 两端均收到 v' + current.version + ' 的三条记忆。' + data.cli.items[2].text
+        ? '读取一致 · 两端均收到 v' + current.version + ' 的三条案例资料。' + data.cli.items[2].text
         : '读取已拒绝 · CLI 和 MCP 均未得到案例资料。'
       for (const id of ['cli', 'mcp'])
         $('#' + id).textContent =
           id.toUpperCase() + '\n' + (data[id] ? JSON.stringify(data[id], null, 2) : '未授权')
-      $('details').hidden = false
+      $('#verification').hidden = false
+    } else if (action === 'review') {
+      LifeDecision.review($('#role-result'), data)
     } else if (action === 'model') {
       $('#answer').textContent = 'DeepSeek · ' + data.text
       $('#answer').hidden = false
-    } else render(data)
+    } else render(data, action === 'confirm')
   } catch (e) {
+    if (action === 'review') $('#role-result').replaceChildren()
     notice.textContent = e.message
   } finally {
     document.querySelectorAll('button').forEach((b) => (b.disabled = false))
@@ -162,15 +192,27 @@ $('#share').onclick = () => request(current.allowed ? 'revoke' : 'allow')
 $('#reset').onclick = () => request('reset')
 $('#edit').onclick = () => {
   $('#change').hidden = false
-  $('#paid').select()
+  $('#edit').hidden = true
+  if (current.paid === null) $('#paid').focus()
+  else $('#monthly-target').select()
 }
 $('#cancel').onclick = () => {
   $('#change').hidden = true
-  $('#paid').value = current.paid ?? 8
+  render(current)
 }
 $('#change').onsubmit = (e) => {
   e.preventDefault()
-  request('confirm', $('#paid').valueAsNumber)
+  request('confirm', editor.read())
+}
+$('#review').onclick = () => {
+  if (
+    !confirm(
+      '向 DeepSeek 发送已保存的虚构问题和三条案例资料，生成三组假设并交叉复核？最多调用 4 次，消耗 API 额度。',
+    )
+  )
+    return
+  $('#role-result').textContent = '正在独立评估现金流、交付效率和增长…'
+  request('review')
 }
 $('#verify').onclick = () => request('verify')
 $('#ai').onclick = () => {

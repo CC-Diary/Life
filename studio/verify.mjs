@@ -374,10 +374,35 @@ test('P0-1: 独立语音环境检查不回退到旧目录，且正确检测密�
     assert.equal(run.status, 1)
     assert.match(run.stderr, /未检测到 DEEPSEEK_API_KEY/)
   } finally {
-    rmSync(dir, { recursive: true, force: true })
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   }
 })
-test('P0-2: 白名单干净交付、哈希校验、音频门禁及干净 Mac 用户安装/升级/卸载', () => {
+function checkPackage(pkgV1) {
+  const { manifest } = assembleRelease({ outDir: pkgV1, version: '0.3.0-pcm' })
+  assert.equal(manifest.version, '0.3.0-pcm')
+  assert.ok(manifest.fileCount >= 25)
+  assert.equal(verifyRelease(pkgV1).ok, true)
+  for (const path of ['data', 'voices', '.env', 'studio/verify.mjs', 'studio/check_browser.py'])
+    assert.equal(existsSync(join(pkgV1, path)), false)
+  assert.ok(existsSync(join(pkgV1, 'web/decision.js')))
+  const check = spawnSync(
+    process.execPath,
+    [
+      '--input-type=module',
+      '-e',
+      "await import('./src/stage/handler.ts'); await import('./src/simulation/personal.ts')",
+    ],
+    { cwd: pkgV1, encoding: 'utf8' },
+  )
+  assert.equal(check.status, 0, check.stderr)
+}
+test('P0-2: 白名单交付、哈希校验及经营推演模块可加载', (t) => {
+  const work = mkdtempSync(join(tmpdir(), 'lifeos-package-'))
+  t.after(() => rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }))
+  checkPackage(join(work, 'release'))
+})
+
+test('P0-2: 音频门禁及干净 Mac 用户安装/升级/卸载', { skip: process.platform !== 'darwin' }, () => {
   const work = mkdtempSync(join(tmpdir(), 'lifeos-p02-'))
   try {
     const pkgV1 = join(work, 'release-v1')
@@ -386,22 +411,12 @@ test('P0-2: 白名单干净交付、哈希校验、音频门禁及干净 Mac 用
     const installPrefix = join(cleanHome, 'Applications/LifeOS-Studio')
     mkdirSync(cleanHome, { recursive: true })
 
-    // 1. 白名单组装与哈希校验
-    const { manifest } = assembleRelease({ outDir: pkgV1, version: '0.3.0-pcm' })
-    assert.equal(manifest.version, '0.3.0-pcm')
-    assert.ok(manifest.fileCount >= 25)
-    assert.equal(verifyRelease(pkgV1).ok, true)
-
-    // 确认不包含私有文件、旧环境、测试脚本
-    assert.equal(existsSync(join(pkgV1, 'data')), false)
-    assert.equal(existsSync(join(pkgV1, 'voices')), false)
-    assert.equal(existsSync(join(pkgV1, '.env')), false)
-    assert.equal(existsSync(join(pkgV1, 'studio/verify.mjs')), false)
-    assert.equal(existsSync(join(pkgV1, 'studio/check_browser.py')), false)
+    checkPackage(pkgV1)
 
     // 2. 对实际待交付目录运行音频依赖检查
     const auditScript = fileURLToPath(new URL('./audit_audio.py', import.meta.url))
-    const auditRun = spawnSync('python3', ['-B', auditScript, pkgV1], { encoding: 'utf8' })
+    const python = process.env.PYTHON || 'python3'
+    const auditRun = spawnSync(python, ['-B', auditScript, pkgV1], { encoding: 'utf8' })
     assert.equal(auditRun.status, 0, auditRun.stderr)
     assert.match(auditRun.stdout, /音频依赖检查通过/)
 
@@ -480,7 +495,7 @@ test('P0-2: 白名单干净交付、哈希校验、音频门禁及干净 Mac 用
     assert.equal(existsSync(join(installPrefix, 'studio/server.mjs')), false)
     assert.equal(existsSync(join(installPrefix, 'user-data/note.txt')), true)
   } finally {
-    rmSync(work, { recursive: true, force: true })
+    rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   }
 })
 

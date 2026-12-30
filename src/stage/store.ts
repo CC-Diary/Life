@@ -4,65 +4,136 @@ import { resolve } from 'node:path'
 import { mkdirSync } from 'node:fs'
 import { createContextReader, type Entry } from '../core/context.ts'
 
-export type State = { version: number; paid: number | null; allowed: number }
+import {
+  cases,
+  defaults,
+  facts,
+  calculate,
+  validateScenario,
+  type Scenario,
+} from '../simulation/engine.ts'
+
+export { facts }
+export const question = cases.course.question
+export type State = Scenario & { version: number; allowed: number }
 export function stageFile() {
   return resolve(
     process.env.LIFEOS_STAGE_DIR || fileURLToPath(new URL('../../data/stage', import.meta.url)),
     'fiction.sqlite',
   )
 }
-function read(db: DatabaseSync) {
-  return { ...db.prepare('SELECT version,paid,allowed FROM story WHERE id=1').get() } as State
+
+function read(db: DatabaseSync): State {
+  // Old databases are also readable from CLI/MCP before the studio migrates them.
+  const row = db.prepare('SELECT * FROM story WHERE id=1').get()!
+  return {
+    ...defaults,
+    version: Number(row.version),
+    allowed: Number(row.allowed),
+    paid: row.paid as number | null,
+    monthlyTarget: Number(row.monthly_target ?? defaults.monthlyTarget),
+    unitNetIncome: Number(row.unit_net_income ?? defaults.unitNetIncome),
+    leads: Number(row.leads ?? defaults.leads),
+    scenario: (row.scenario ?? defaults.scenario) as Scenario['scenario'],
+    refunds: Number(row.refunds ?? 0),
+    fixedCost: Number(row.fixed_cost ?? 0),
+    upfront: Number(row.upfront ?? 0),
+    reserve: (row.reserve ?? null) as number | null,
+    hours: (row.hours ?? null) as number | null,
+  }
+}
+const storySchema = `(
+  id INTEGER PRIMARY KEY CHECK(id=1),
+  version INTEGER NOT NULL,
+  monthly_target INTEGER NOT NULL CHECK(monthly_target BETWEEN 1 AND 1000000),
+  unit_net_income INTEGER NOT NULL CHECK(unit_net_income BETWEEN 1 AND 1000000),
+  leads INTEGER NOT NULL CHECK(leads BETWEEN 1 AND 10000),
+  paid INTEGER CHECK(paid BETWEEN 0 AND leads),
+  allowed INTEGER NOT NULL CHECK(allowed IN (0,1)),
+  scenario TEXT NOT NULL CHECK(scenario IN ('course','ads','equipment')),
+  refunds INTEGER NOT NULL CHECK(refunds BETWEEN 0 AND coalesce(paid,0)),
+  fixed_cost INTEGER NOT NULL CHECK(fixed_cost BETWEEN 0 AND 1000000),
+  upfront INTEGER NOT NULL CHECK(upfront BETWEEN 0 AND 10000000),
+  reserve INTEGER CHECK(reserve BETWEEN 0 AND 10000000),
+  hours INTEGER CHECK(hours BETWEEN 1 AND 744)
+) STRICT`
+function params(s: Scenario) {
+  validateScenario(s)
+  return [
+    s.monthlyTarget,
+    s.unitNetIncome,
+    s.leads,
+    s.paid,
+    s.scenario,
+    s.refunds,
+    s.fixedCost,
+    s.upfront,
+    s.reserve,
+    s.hours,
+  ]
+}
+function initialize(db: DatabaseSync) {
+  db.exec('PRAGMA busy_timeout=2500; BEGIN IMMEDIATE')
+  const columns = db.prepare('PRAGMA table_info(story)').all()
+  if (!columns.some((column) => column.name === 'scenario')) {
+    const exists = columns.length && db.prepare('SELECT 1 FROM story WHERE id=1').get()
+    const previous = exists ? read(db) : { ...defaults, version: 1, allowed: 0 }
+    if (columns.length) db.exec('ALTER TABLE story RENAME TO story_legacy')
+    db.exec('CREATE TABLE story ' + storySchema)
+    db.prepare(
+      `INSERT INTO story(id,version,allowed,monthly_target,unit_net_income,leads,paid,scenario,refunds,fixed_cost,upfront,reserve,hours)
+      VALUES (1,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    ).run(previous.version, previous.allowed, ...params(previous))
+    if (columns.length) db.exec('DROP TABLE story_legacy')
+  }
+  db.exec('COMMIT')
 }
 export function openStage() {
   mkdirSync(resolve(stageFile(), '..'), { recursive: true })
   const db = new DatabaseSync(stageFile())
-  db.exec(`PRAGMA busy_timeout=2000;
- CREATE TABLE IF NOT EXISTS story(id INTEGER PRIMARY KEY CHECK(id=1),version INTEGER NOT NULL,paid INTEGER CHECK(paid BETWEEN 0 AND 20),allowed INTEGER CHECK(allowed IN (0,1))) STRICT;
- INSERT OR IGNORE INTO story VALUES(1,1,NULL,0);`)
+  try {
+    initialize(db)
+  } catch (error) {
+    db.close() // SQLite rolls back any unfinished migration.
+    throw error
+  }
   return {
     state: () => read(db),
-    change(action: string, version: number, paid?: number) {
-      let update
+    change(action: string, version: number, input?: number | Partial<Scenario>) {
+      const current = read(db)
+      if (version !== current.version) throw Error('演示已更新，请刷新')
+      let values: Scenario = current
+      let allowed = current.allowed
       switch (action) {
         case 'confirm':
-          if (typeof paid !== 'number' || !Number.isInteger(paid) || paid < 0 || paid > 20)
-            throw Error('付费人数需为 0 到 20 之间的整数')
-          update = db
-            .prepare('UPDATE story SET paid=?,version=version+1 WHERE id=1 AND version=?')
-            .run(paid, version)
+          if (!allowed) throw Error('未授权使用案例资料')
+          values = { ...current, ...(typeof input === 'number' ? { paid: input } : input) }
+          break
+        case 'allow':
+          allowed = 1
+          break
+        case 'revoke':
+          allowed = 0
           break
         case 'reset':
-        case 'allow':
-        case 'revoke': {
-          const sql =
-            action === 'reset' ? 'paid=NULL,allowed=0' : 'allowed=' + (action === 'allow' ? 1 : 0)
-          update = db
-            .prepare('UPDATE story SET ' + sql + ',version=version+1 WHERE id=1 AND version=?')
-            .run(version)
+          values = defaults
+          allowed = 0
           break
-        }
         default:
           throw Error('未知操作')
       }
+      const update = db
+        .prepare(
+          `UPDATE story SET monthly_target=?,unit_net_income=?,leads=?,paid=?,
+        scenario=?,refunds=?,fixed_cost=?,upfront=?,reserve=?,hours=?,allowed=?,version=version+1
+        WHERE id=1 AND version=?`,
+        )
+        .run(...params(values), allowed, version)
       if (!update.changes) throw Error('演示已更新，请刷新')
       return read(db)
     },
     close: () => db.close(),
   }
-}
-export const question = '要不要辞职，全职做剪辑课？'
-export function facts(s: State) {
-  return [
-    { source: '个人目标', text: '每月课程净收入目标 6,000 元。' },
-    { source: '课程定价', text: '每位付费学员预计净收入 500 元，假设成本与定价不变。' },
-    {
-      source: '试讲记录',
-      text:
-        '上个月有 20 人报名试讲。' +
-        (s.paid === null ? '实际付费人数尚未核实。' : '本人确认其中 ' + s.paid + ' 人付费。'),
-    },
-  ]
 }
 export function context(s: State, input: unknown) {
   const entries: Entry[] = facts(s).map((f, i) => ({
@@ -71,7 +142,14 @@ export function context(s: State, input: unknown) {
     version: s.version,
     section: 'memory',
     project: '比赛样例',
-    tags: ['创业', '剪辑课', '试讲'],
+    tags: [
+      '创业',
+      ...(s.scenario === 'course'
+        ? ['剪辑课', '试讲']
+        : s.scenario === 'ads'
+          ? ['投流']
+          : ['设备']),
+    ],
     links: [],
     roles: ['decision'],
     state: 'active',
@@ -92,6 +170,7 @@ export function context(s: State, input: unknown) {
   })
   return { demo: true, ...query(input) }
 }
+
 export function readStage(input: unknown) {
   const db = new DatabaseSync(stageFile(), { readOnly: true })
   try {
@@ -101,30 +180,12 @@ export function readStage(input: unknown) {
   }
 }
 export function compare(s: State) {
-  const needed = Math.ceil(6000 / 500)
-  const generic = '先试着兼职开课，了解需求，再决定是否全职投入。'
-  if (!s.allowed) return { title: '先小规模试课', detail: generic, needed: null, amount: null }
-  if (s.paid === null)
+  if (!s.allowed)
     return {
-      title: '先核实实际付费人数',
-      detail:
-        '报名不代表购买。按每人净收入 500 元估算，每月需要 ' +
-        needed +
-        ' 人付费。先对照上月订单与退款记录。',
-      needed,
+      title: cases[s.scenario].steady,
+      detail: '先核实需求和投入，再评估风险。',
+      needed: null,
       amount: null,
     }
-  const amount = s.paid * 500
-  return {
-    title:
-      s.paid < needed
-        ? '每月还差 ' + (needed - s.paid) + ' 名付费学员'
-        : '上月达到目标，持续性待验证',
-    detail:
-      s.paid < needed
-        ? '保持现有工作，用下一期试讲验证付费人数能否达到 ' + needed + ' 人，再比较投入时间。'
-        : '单月达标无法说明收入稳定。再记录两个月的付费、退款和备课工时，再评估全职投入。',
-    amount,
-    needed,
-  }
+  return calculate(s)
 }

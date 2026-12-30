@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { simulateDecision } from './engine.ts'
+import { calculate, defaults, simulateDecision } from './engine.ts'
 
 const baseFacts = [
   { source: '个人目标', text: '每月课程净收入目标 6,000 元。' },
@@ -65,4 +65,48 @@ test('回填真实付费人数后，三条平行分支按达标与否动态重�
   assert.equal(reached.branches.find((b) => b.id === 'leverage')?.recommended, true)
   assert.equal(reached.branches.find((b) => b.id === 'fulltime')?.risk, 'medium')
   assert.match(reached.branches.find((b) => b.id === 'steady')!.expectedReturn, /7,000/)
+})
+
+test('区分未核实与零付费，退款、成本、工时与线索上限联动', () => {
+  const s = { ...defaults, fixedCost: 1000, hours: 50, leads: 10 }
+  assert.equal(calculate(s).amount, null)
+  assert.equal(calculate({ ...s, paid: 0 }).amount, -1000)
+  const result = calculate({ ...s, paid: 10, refunds: 2 })
+  assert.equal(result.amount, 3000)
+  assert.equal(result.hourly, 60)
+  assert.equal(result.peopleGap, 6)
+  assert.equal(result.feasible, false)
+  assert.match(result.detail, /增加 4 名/)
+  for (const invalid of [
+    { paid: 11 },
+    { refunds: 1 },
+    { paid: 1, refunds: 2 },
+    { hours: 0 },
+    { fixedCost: -1 },
+    { paid: 0.5 },
+  ])
+    assert.throws(() => calculate({ ...s, ...invalid }))
+})
+
+test('设备购置已达标时仍检查一次投入及三个月现金底线', () => {
+  const s = {
+    ...defaults,
+    scenario: 'equipment' as const,
+    monthlyTarget: 4000,
+    unitNetIncome: 800,
+    leads: 12,
+    paid: 8,
+    fixedCost: 1000,
+    upfront: 20000,
+  }
+  const result = calculate({ ...s, reserve: 18000 })
+  assert.equal(result.amount, 5400)
+  assert.equal(result.cashGap, 5000)
+  assert.equal(result.payback, 4)
+  const choose = (reserve: number | null) =>
+    simulateDecision({ ...s, reserve, question: '购机？', allowed: true, facts: [] }).branches
+  assert.equal(choose(null)[2].risk, 'high')
+  assert.match(choose(null)[2].summary, /核实可用现金/)
+  assert.equal(choose(18000)[0].recommended, true)
+  assert.equal(choose(23000)[1].recommended, true)
 })

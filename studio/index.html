@@ -11,6 +11,7 @@
     <script defer src="app.js"></script>
     <script defer src="microphone.js"></script>
     <link rel="stylesheet" href="profile.css" />
+    <script defer src="decision.js"></script>
     <script defer src="profile.js"></script>
   </head>
   <body data-session="__SESSION__" data-phase="idle" data-mode="__MODE__">
@@ -146,6 +147,19 @@
           </div>
           <p id="profile-alert" role="status"></p>
           <div id="service-view" hidden>
+            <div id="business" hidden>
+              <p>本页使用个人参数，关闭后清空。比赛演示使用独立的虚构资料。</p>
+              <button id="fill-business" type="button">填入已授权的记忆</button>
+              <small id="business-sources">仅匹配允许发送给 DeepSeek 的数字条目，如主题「月收入目标」、内容「6000 元」。</small>
+              <form id="business-form">
+                <div id="business-fields"></div>
+                <label>经营问题（用于可选的 AI 复核）<input id="business-question" maxlength="120" required /></label>
+                <button type="submit">在本机测算</button>
+              </form>
+              <div id="business-output" aria-live="polite"></div>
+              <button type="button" id="business-review" hidden>用 DeepSeek 做三角色推演</button>
+              <div id="business-report" role="status"></div>
+            </div>
             <div id="connections" hidden>
               <div class="access-summary">
                 <div><small>DeepSeek 对话</small><strong id="cloud-total"></strong></div>

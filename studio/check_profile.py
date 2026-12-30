@@ -11,6 +11,13 @@ globalThis.fetch=async(url,options)=>{
  const q=messages.at(-1).content
  if(JSON.parse(options.body).stream===false){
   const example=JSON.parse(q)
+  if(example.角色){
+    if(messages.length!==2||q.includes('短片'))throw Error('mixed data')
+    const answer=example.角色==='交叉复核'?{check:'核对收款明细'}:
+      {orders:9,assumption:'维持转化',action:'少量试课',stop:'亏损即停'}
+    return Response.json({choices:[{message:{role:'assistant',content:JSON.stringify(answer)},finish_reason:'stop'}],
+      usage:{prompt_tokens:100,completion_tokens:50}})
+  }
   if(messages.length!==2||!example.question.includes('剪辑课')||q.includes('短片'))throw Error('mixed demo')
   return Response.json({choices:[{message:{role:'assistant',content:'案例条数'+example.资料.length},finish_reason:'stop'}],
     usage:{prompt_tokens:100,completion_tokens:8}})
@@ -190,6 +197,13 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as pw:
         page.fill('#paid','8')
         page.click('#change button[type=submit]')
         expect(page.locator('#title')).to_contain_text('还差 4')
+        expect(page.locator('#ticks .lit')).to_have_count(8)
+        expect(page.locator('#ticks i')).to_have_count(12)
+        expect(page.locator('#branches details:visible')).to_have_count(3)
+        page.once('dialog',lambda dlg:dlg.accept())
+        page.click('#review')
+        expect(page.locator('#role-result')).to_contain_text('核对收款明细')
+        expect(page.locator('#role-result')).to_contain_text('4,500 元')
         page.click('#verify')
         expect(page.locator('#check')).to_contain_text('读取一致')
         expect(page.locator('#cli')).to_contain_text('8 人付费')

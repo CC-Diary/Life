@@ -193,12 +193,56 @@ button[type='submit']:hover {
   gap: 8px;
   flex-wrap: wrap;
 }
-#paid {
-  width: 70px;
+#change .scenario-fields {
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) minmax(100px, 1fr);
+  align-items: center;
+  gap: 8px 12px;
+}
+#change input,
+#change select {
+  min-width: 0;
+  color: inherit;
+  font: inherit;
+  width: 100%;
   padding: 9px;
   border-radius: 9px;
   background: #050505;
   border: 1px solid #555;
+}
+@media (max-width: 520px) {
+  #change .scenario-fields {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+}
+.scenario-note {
+  grid-column: 1 / -1;
+}
+.story {
+  max-width: 58%;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 18px;
+  margin: 20px 0;
+}
+.metrics b {
+  display: block;
+  font-size: 20px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+#role-result article {
+  padding: 12px 0;
+  border-top: 1px solid #333;
+  font-size: 14px;
+  margin: 12px 0;
+}
+#role-result p {
+  overflow-wrap: anywhere;
 }
 #ticks {
   display: flex;
@@ -220,8 +264,12 @@ button[type='submit']:hover {
   font-size: 15px;
   overflow-wrap: anywhere;
 }
-#ai {
-  margin-top: 14px;
+.row {
+  flex-wrap: wrap;
+}
+#calculation {
+  display: block;
+  margin-top: 8px;
 }
 .branches {
   margin-top: 16px;

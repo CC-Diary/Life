@@ -1,16 +1,153 @@
-export type ConstraintRecord = {
-  source: string
-  text: string
+export const cases = {
+  course: {
+    question: '要不要辞职，全职做剪辑课？',
+    steady: '保留主业，小班试课',
+    leverage: '把高频答疑做成标准课',
+    fulltime: '转全职并扩大招生',
+    test: '保留主业，核对下一期学员的收款与退款记录。',
+    optimize: '只录制重复讲授最多的一节，比较下期每小时净收益与退款率。',
+    expand: '先验证连续两期付费和交付工时，再评估全职投入。',
+  },
+  ads: {
+    question: '要不要加大投流预算？',
+    steady: '保留小额对照组',
+    leverage: '先优化转化，再加预算',
+    fulltime: '扩大投放覆盖面',
+    test: '保留未投放对照组，按渠道核实新增付费，剔除自然成交。',
+    optimize: '只更换一版素材，用同额预算比较每笔有效订单的获客成本。',
+    expand: '分批增投，若新增订单贡献无法覆盖新增广告费，停止加码。',
+  },
+  equipment: {
+    question: '要不要购入新拍摄设备？',
+    steady: '先租用，验证新增订单',
+    leverage: '用预售订单分摊成本',
+    fulltime: '直接购入设备',
+    test: '短租一次，记录只靠新设备才能接下的付费订单。',
+    optimize: '先签订一批有定金的订单，对比租赁和购置的累计支出。',
+    expand: '核对维保、闲置和残值，回收期超过设备使用期就暂缓购买。',
+  },
 }
-
-export type SimulationInput = {
-  question: string
-  allowed: boolean
+export type Scenario = {
+  scenario: keyof typeof cases
   monthlyTarget: number
   unitNetIncome: number
   leads: number
   paid: number | null
-  facts: ConstraintRecord[]
+  refunds: number
+  fixedCost: number
+  upfront: number
+  reserve: number | null
+  hours: number | null
+}
+export const defaults: Scenario = {
+  scenario: 'course',
+  monthlyTarget: 6000,
+  unitNetIncome: 500,
+  leads: 20,
+  paid: null,
+  refunds: 0,
+  fixedCost: 0,
+  upfront: 0,
+  reserve: null,
+  hours: null,
+}
+export type ConstraintRecord = { source: string; text: string }
+export type SimulationInput = Pick<Scenario, 'monthlyTarget' | 'unitNetIncome' | 'leads' | 'paid'> &
+  Partial<Scenario> & { question: string; allowed: boolean; facts: ConstraintRecord[] }
+
+export class ScenarioError extends Error {}
+function integer(value: number, min: number, max: number, label: string) {
+  if (!Number.isInteger(value) || value < min || value > max)
+    throw new ScenarioError(`${label}需为 ${min} 到 ${max} 之间的整数`)
+}
+export function validateScenario(s: Scenario) {
+  if (typeof s.scenario !== 'string' || !Object.hasOwn(cases, s.scenario))
+    throw new ScenarioError('请选择经营场景')
+  integer(s.monthlyTarget, 1, 1000000, '月净收入目标')
+  integer(s.unitNetIncome, 1, 1000000, '单笔净收入')
+  integer(s.leads, 1, 10000, '潜在客户数')
+  if (s.paid !== null) integer(s.paid, 0, s.leads, '实际付费人数')
+  integer(s.refunds, 0, s.paid ?? 0, '全额退款人数')
+  integer(s.fixedCost, 0, 1000000, '每月固定成本')
+  integer(s.upfront, 0, 10000000, '一次性投入')
+  if (s.reserve !== null) integer(s.reserve, 0, 10000000, '可用现金')
+  if (s.hours !== null) integer(s.hours, 1, 744, '每月工时')
+}
+const money = (n: number) => n.toLocaleString('zh-CN') + ' 元'
+
+export function facts(s: Scenario) {
+  return [
+    {
+      source: '经营目标',
+      text: `${cases[s.scenario].question}月净收入目标 ${money(s.monthlyTarget)}，每笔净收入 ${money(s.unitNetIncome)}。`,
+    },
+    {
+      source: '成本与资源',
+      text: `每月固定成本 ${money(s.fixedCost)}，一次投入 ${money(s.upfront)}，可用现金 ${s.reserve === null ? '待核实' : money(s.reserve)}，月工时 ${s.hours ?? '待核实'}。`,
+    },
+    {
+      source: '转化记录',
+      text:
+        `潜在客户 ${s.leads} 人，` +
+        (s.paid === null
+          ? '实际付费人数尚未核实。'
+          : `${s.paid} 人付费，${s.refunds} 人全额退款。`),
+    },
+  ]
+}
+
+// Income excludes one-off investment. A fully refunded order contributes zero.
+export function calculate(s: Scenario) {
+  validateScenario(s)
+  const needed = Math.ceil((s.monthlyTarget + s.fixedCost) / s.unitNetIncome)
+  const retained = s.paid === null ? null : s.paid - s.refunds
+  const amount = retained === null ? null : retained * s.unitNetIncome - s.fixedCost
+  const gap = amount === null ? null : Math.max(0, s.monthlyTarget - amount)
+  const peopleGap = retained === null ? null : Math.max(0, needed - retained)
+  const cashFloor = s.upfront + 3 * s.fixedCost
+  const cashGap = s.reserve === null ? null : Math.max(0, cashFloor - s.reserve)
+  const payback = !s.upfront
+    ? 0
+    : amount !== null && amount > 0
+      ? Math.ceil(s.upfront / amount)
+      : null
+  const hourly = s.hours && amount !== null ? Math.round(amount / s.hours) : null
+  const reached = gap === 0
+  const feasible = needed <= s.leads
+  const title =
+    retained === null
+      ? '先核实实际付费人数'
+      : reached
+        ? '单月已达标，持续性待验证'
+        : `每月还差 ${peopleGap} 名有效付费客户`
+  const cashWarning = cashGap
+    ? `按当前现金底线，还差 ${money(cashGap)}，暂缓加码。`
+    : cashFloor > 0 && cashGap === null
+      ? '尚未核实可用现金，暂缓加码。'
+      : ''
+  const detail = !feasible
+    ? `现有客户即使全部付费也无法达标，还需至少增加 ${needed - s.leads} 名潜在客户或调整成本与定价。`
+    : amount === null
+      ? `报名不等于付费。每月至少需要 ${needed} 人付费且未退款。`
+      : reached
+        ? cashWarning || '连续两期复核收款、退款与工时，再考虑扩大投入。'
+        : `距离月目标还差 ${money(gap!)}。核对获客成本和转化率后再投入。`
+  return {
+    needed,
+    retained,
+    amount,
+    gap,
+    peopleGap,
+    cashFloor,
+    cashGap,
+    cashWarning,
+    payback,
+    hourly,
+    reached,
+    feasible,
+    title,
+    detail,
+  }
 }
 
 export type RiskLevel = 'low' | 'medium' | 'high' | 'unknown'
@@ -33,6 +170,8 @@ export type SimulationBranch = {
 export type SimulationResult = {
   mode: 'rule-simulation'
   grounded: boolean
+  question: string
+  evidence: ConstraintRecord[]
   missing: string[]
   branches: SimulationBranch[]
 }
@@ -45,189 +184,106 @@ const riskLabels: Record<RiskLevel, string> = {
 }
 
 export function simulateDecision(input: SimulationInput): SimulationResult {
-  const needed = Math.ceil(input.monthlyTarget / input.unitNetIncome)
-  const targetText = input.monthlyTarget.toLocaleString('zh-CN')
-
-  if (!input.allowed) {
-    return {
-      mode: 'rule-simulation',
-      grounded: false,
-      missing: ['未获个人记忆授权，缺少收入目标、客单净利与试讲转化数据'],
-      branches: [
-        {
-          id: 'steady',
-          agent: '稳健现金流 Agent',
-          title: '保留主业 · 小规模试课',
-          recommended: true,
-          risk: 'unknown',
-          riskLabel: riskLabels.unknown,
-          expectedReturn: '待补充目标与转化数据后测算',
-          timeAndCash: '主业现金流不受影响，业余低成本验证',
-          summary: '在未授权个人约束前，仅能给出通用稳健建议：先兼职开课测试需求。',
-          risks: ['缺少真实转化率与时间预算，无法量化回本周期'],
-          nextAction: '先授权个人记忆，再对照真实目标测算分支收益。',
-          feedbackRule: '授权并补齐真实付费数据后，自动切换为定制化测算。',
-        },
-        {
-          id: 'leverage',
-          agent: '产品杠杆 Agent',
-          title: '沉淀标准课 · 放大边际收益',
-          recommended: false,
-          risk: 'unknown',
-          riskLabel: riskLabels.unknown,
-          expectedReturn: '待补充客单价与复购率后测算',
-          timeAndCash: '前期备课耗时较高，需评估主业余量',
-          summary: '将直播试讲沉淀为录播与模板，但未确认真实需求前不建议重投入制作。',
-          risks: ['未验证付费意愿前投入录课，可能产生沉没时间成本'],
-          nextAction: '授权试讲记录并确认核心痛点后再设计标准课。',
-          feedbackRule: '回填首批订单与完课率后，自动校准杠杆投入上限。',
-        },
-        {
-          id: 'fulltime',
-          agent: '激进扩张 Agent',
-          title: '立即辞职 · 全职做课',
-          recommended: false,
-          risk: 'high',
-          riskLabel: riskLabels.high,
-          expectedReturn: '上限高但缺乏数据支撑',
-          timeAndCash: '主业现金流立即归零，资金压力未知',
-          summary: '在没有现金流与付费数据约束的情况下直接全职，属于盲目决策。',
-          risks: ['缺少保底收入测算，极易触发生活现金流断裂'],
-          nextAction: '暂缓全职决策，先授权个人目标与历史试讲数据。',
-          feedbackRule: '仅当连续多月真实付费达标后才重新评估全职分支。',
-        },
-      ],
-    }
+  const s = { ...defaults, ...input }
+  const plan = cases[s.scenario]
+  const metrics = input.allowed ? calculate(s) : null
+  const missing: string[] = []
+  if (!metrics) missing.push('未授权使用经营数据')
+  else {
+    if (s.paid === null) missing.push('实际付费人数尚未核实')
+    if (s.reserve === null) missing.push('可用现金尚未核实')
+    if (s.hours === null) missing.push('月工时尚未核实')
+    if (metrics.reached) missing.push('尚需验证连续两期收入')
   }
-
-  if (input.paid === null) {
-    return {
-      mode: 'rule-simulation',
-      grounded: true,
-      missing: ['实际付费人数尚未核实（报名人数不等于付费人数）'],
-      branches: [
-        {
-          id: 'steady',
-          agent: '稳健现金流 Agent',
-          title: '兼职留任 · 先核实首期订单',
-          recommended: true,
-          risk: 'low',
-          riskLabel: riskLabels.low,
-          expectedReturn: `需达到 ${needed} 人/月才覆盖 ${targetText} 元目标`,
-          timeAndCash: '保留主业现金流，仅花少量时间核对上月订单与退款',
-          summary: `已读取目标（${targetText} 元/月）与单客净收入（${input.unitNetIncome} 元），首要动作是核实 ${input.leads} 名试讲学员中的实际付费数。`,
-          risks: ['若将报名人数误当付费人数，会严重高估现金流'],
-          nextAction: '核对上月收款与退款记录并回填实际付费人数。',
-          feedbackRule: '回填真实付费人数后，三条平行分支立即重算收益与风险。',
-        },
-        {
-          id: 'leverage',
-          agent: '产品杠杆 Agent',
-          title: '半过渡方案 · 预设计复购与模板',
-          recommended: false,
-          risk: 'medium',
-          riskLabel: riskLabels.medium,
-          expectedReturn: `若转化率达 ${Math.round((needed / input.leads) * 100)}%，可覆盖月目标`,
-          timeAndCash: '中等业余时间投入，避免一次性重做长课',
-          summary: '先用轻量大纲与剪辑模板测试加购意愿，待付费数核实后再决定是否放大投入。',
-          risks: ['实际付费人数未知，过早扩充课程内容容易浪费工时'],
-          nextAction: '等核实首期付费人数与学员反馈后，再定标准化投入。',
-          feedbackRule: '结合回流的真实付费与工时数据，动态调整产品化投入。',
-        },
-        {
-          id: 'fulltime',
-          agent: '激进扩张 Agent',
-          title: '立即辞职 · 全职扩张课程',
-          recommended: false,
-          risk: 'high',
-          riskLabel: riskLabels.high,
-          expectedReturn: '存在高度不确定性（缺少实际付费证据）',
-          timeAndCash: `主业收入中断，每月需稳定获客并转化至少 ${needed} 人`,
-          summary: '关键约束「实际付费人数」尚未核实，此时辞职缺少最基本的现金流底线验证。',
-          risks: ['报名不代表购买，盲目辞职可能首月即出现严重资金缺口'],
-          nextAction: '先核实实际付费人数，严禁在数据缺失时切全职。',
-          feedbackRule: '当真实付费人数更新后，自动重算全职红线预警。',
-        },
-      ],
-    }
-  }
-
-  const amount = input.paid * input.unitNetIncome
-  const gapPeople = Math.max(0, needed - input.paid)
-  const gapAmount = Math.max(0, input.monthlyTarget - amount)
-  const conversion = Math.round((input.paid / Math.max(1, input.leads)) * 100)
-  const reached = input.paid >= needed
-
+  const blocked = !!metrics?.cashGap
+  const unverifiedCash = metrics?.cashGap === null && metrics.cashFloor > 0
+  const ready = !!metrics?.reached && !blocked && !unverifiedCash
+  const growthSummary = !metrics
+    ? '授权后核对现金和需求。'
+    : metrics.peopleGap === null
+      ? '先核实实际付费与退款，再评估增长。'
+      : metrics.peopleGap > 0
+        ? `距离目标尚差 ${metrics.peopleGap} 人有效付费，暂缓加码。`
+        : blocked
+          ? `可用现金还差 ${money(metrics.cashGap!)}，暂缓加码。`
+          : unverifiedCash
+            ? '先核实可用现金能否覆盖一次投入及三个月固定成本。'
+            : '单月达标仍需检查资金、工时和复购持续性。'
+  const income =
+    metrics && metrics.amount !== null
+      ? `有效付费 ${metrics.retained} 人，月净收入 ${money(metrics.amount)}`
+      : '收入待核实'
+  const cash = !metrics
+    ? '资金需求待核实'
+    : `一次投入及三个月固定成本合计 ${money(metrics.cashFloor)}，` +
+      (metrics.cashGap === null
+        ? '可用现金待核实'
+        : blocked
+          ? `现金还差 ${money(metrics.cashGap)}`
+          : '可用现金足以覆盖')
+  const safeRisk = metrics ? 'low' : 'unknown'
+  const growRisk = !metrics ? 'unknown' : ready ? 'medium' : 'high'
   return {
     mode: 'rule-simulation',
-    grounded: true,
-    missing: reached ? ['尚缺连续两个月的复购、退款率与备课工时数据'] : [],
+    grounded: !!metrics,
+    missing,
+    question: input.question,
+    evidence: metrics ? input.facts : [],
     branches: [
       {
         id: 'steady',
-        agent: '稳健现金流 Agent',
-        title: reached ? '兼职观察 · 验明两月持续性' : '保留主业 · 补齐付费缺口',
-        recommended: !reached,
-        risk: 'low',
-        riskLabel: riskLabels.low,
-        expectedReturn: `当前预计月净收入 ${amount.toLocaleString('zh-CN')} 元（转化率 ${conversion}%）`,
-        timeAndCash: reached
-          ? '主业与副业双现金流，抗波动能力最强'
-          : `距离 ${targetText} 元目标还差 ${gapAmount.toLocaleString('zh-CN')} 元（${gapPeople} 人），保住主业最安全`,
-        summary: reached
-          ? `上月 ${input.paid} 人付费已达目标线，但单月数据易受偶然波动影响，保留主业再验证 2 个月最稳妥。`
-          : `按本人确认的 ${input.paid} 人付费测算，月净收 ${amount.toLocaleString('zh-CN')} 元未达 ${targetText} 元目标，应继续保留现有工作。`,
-        risks: reached
-          ? ['双线并行可能带来精力分散，需控制单期交付人数']
-          : [`若未解决转化缺口（还差 ${gapPeople} 人），副业难以替代主业`],
-        nextAction: reached
-          ? '连续记录下两期付费、退款与备课工时，确认稳定达标。'
-          : `优化试讲转化流程，用下一期试讲验证能否达到 ${needed} 人付费。`,
-        feedbackRule: '下期真实付费与退款数据回流后，自动刷新达标进度。',
+        agent: '现金流稳健策略',
+        title: plan.steady,
+        recommended: !ready,
+        risk: safeRisk,
+        riskLabel: riskLabels[safeRisk],
+        expectedReturn: income,
+        timeAndCash: cash,
+        summary: metrics
+          ? metrics.title + '。' + metrics.detail
+          : '授权后测算目标和付费缺口，先小规模验证需求。',
+        risks: [
+          blocked ? '现金不足以覆盖启动和三个月的固定成本' : '报名、意向和已退款订单可能高估收入',
+        ],
+        nextAction: plan.test,
+        feedbackRule: '核实下一期收款和退款后，更新有效付费人数。',
       },
       {
         id: 'leverage',
-        agent: '产品杠杆 Agent',
-        title: reached ? '半全职过渡 · 标准化降本提效' : '小步杠杆 · 用模板提升转化率',
-        recommended: reached,
-        risk: 'medium',
-        riskLabel: riskLabels.medium,
-        expectedReturn: reached
-          ? `稳住 ${amount.toLocaleString('zh-CN')} 元/月并压缩单位交付工时`
-          : `若转化率由 ${conversion}% 提升至 ${Math.round((needed / input.leads) * 100)}%，即可跨过 ${targetText} 元线`,
-        timeAndCash: '投入固定业余工时沉淀录播/SOP，不切断现有主业现金流',
-        summary: reached
-          ? `单月已达标（${input.paid} 人付费），当前最优解是把高频答疑与案例拆解沉淀为标准课，边验证持续性边释放时间约束。`
-          : `当前转化率 ${conversion}%（${input.paid}/${input.leads}），通过把试讲做成标准化工具包和实操作业，优先拉高转化而非辞职硬拼。`,
-        risks: ['标准化内容前期打磨耗时，需设定单月工时上限避免透支'],
-        nextAction: reached
-          ? '将高频教学环节录制成标准模块，记录单位小时净收益。'
-          : '访谈未付费的试讲学员，补齐 1 个高转化实操模板再开下期。',
-        feedbackRule: '回填新一期转化率与单位工时收益后，自动评估是否进入全职窗口。',
+        agent: '产品杠杆策略',
+        title: plan.leverage,
+        recommended: ready,
+        risk: metrics ? 'medium' : 'unknown',
+        riskLabel: metrics ? riskLabels.medium : riskLabels.unknown,
+        expectedReturn:
+          metrics?.hourly != null
+            ? `每小时净收入约 ${money(metrics.hourly)}`
+            : '核实付费与工时后计算每小时净收入',
+        timeAndCash: metrics
+          ? `月固定成本 ${money(s.fixedCost)}，每月投入${s.hours === null ? '时间待核实' : ' ' + s.hours + ' 小时'}`
+          : '等待成本和时间数据',
+        summary: metrics?.feasible
+          ? `目标需要 ${metrics.needed} 名有效客户，占现有线索约 ${((100 * metrics.needed) / s.leads).toFixed(1)}%。`
+          : (metrics?.detail ?? '先了解付费意愿和交付成本。'),
+        risks: ['扩大投入后，单位时间收入可能下降。'],
+        nextAction: plan.optimize,
+        feedbackRule: '保持同一统计周期，对比调整前后的净收入和工时。',
       },
       {
         id: 'fulltime',
-        agent: '激进扩张 Agent',
-        title: reached ? '提前切换全职 · 抢占扩量窗口' : '立即辞职 · 全职扩张（红线预警）',
+        agent: '增长扩张策略',
+        title: plan.fulltime,
         recommended: false,
-        risk: reached ? 'medium' : 'high',
-        riskLabel: reached ? riskLabels.medium : riskLabels.high,
-        expectedReturn: reached
-          ? `按当前口径约 ${amount.toLocaleString('zh-CN')} 元/月，全职后获客上限更高`
-          : `当前仅 ${amount.toLocaleString('zh-CN')} 元/月，每月存在 ${gapAmount.toLocaleString('zh-CN')} 元直接缺口`,
-        timeAndCash: reached
-          ? '时间完全释放，但需自备至少 3 个月生活备用金应对波动'
-          : `主业现金流归零，且尚未跨过 ${needed} 人/月的保本线`,
-        summary: reached
-          ? `虽然上月 ${input.paid} 人付费跨过目标线，但单月达标不等于持续稳定；全职扩张前必须先核对备用金与退款风险。`
-          : `按 ${input.paid} 人实际付费测算，尚差 ${gapPeople} 人（${gapAmount.toLocaleString('zh-CN')} 元）才能覆盖目标，此时辞职将直接触发个人现金流风险。`,
-        risks: reached
-          ? ['单月爆量可能不可持续，次月流量下滑会直接冲击生活现金流']
-          : ['月收入未达目标线即放弃主业，现金流缺口风险极高'],
-        nextAction: reached
-          ? '若计划全职，先锁定 3 个月生活备用金并再验证至少一期复购。'
-          : '暂不建议辞职，先回到稳健或杠杆分支补齐转化缺口。',
-        feedbackRule: '当真实付费持续两月 ≥ 12 人且备用金充足时，红线自动解除。',
+        risk: growRisk,
+        riskLabel: riskLabels[growRisk],
+        expectedReturn: income,
+        timeAndCash: cash,
+        summary: growthSummary,
+        risks: ['销量回落时固定成本仍将发生。'],
+        nextAction: plan.expand,
+        feedbackRule: metrics
+          ? `连续两月有效付费至少 ${metrics.needed} 人且现金充足后，再人工评估。`
+          : '先核实收益、备用金和连续经营记录。',
       },
     ],
   }

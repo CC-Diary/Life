@@ -564,3 +564,39 @@ body.hidden #memory-menu {
   margin-block: 8px 4px;
   padding-block: 12px 4px;
 }
+#business-fields,
+.business-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+#business-fields label {
+  font-size: 14px;
+}
+#business-fields .scenario-note {
+  grid-column: 1 / -1;
+}
+#business-sources,
+#business-review,
+#business-output:not(:empty),
+#business-report:not(:empty),
+.business-metrics {
+  margin: 12px 0;
+}
+#profile #business-form button {
+  background: #eee;
+  color: #111;
+}
+#profile #business-fields select,
+#profile #business-fields input {
+  min-width: 0;
+  box-sizing: border-box;
+}
+@container (max-width: 480px) {
+  #business-fields {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+}

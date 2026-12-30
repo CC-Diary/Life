@@ -14,7 +14,8 @@
     access = 'AI 连接与授权',
     log = '记忆调用记录',
     demo = '比赛演示',
-    services = [access, log, demo]
+    business = '经营推演',
+    services = [business, access, log, demo]
   let selected = all
   let state,
     editing,
@@ -87,7 +88,7 @@
       if (id === epoch) {
         pending--
         badge()
-        if (panel.open && form.hidden && state) draw()
+        if (panel.open && form.hidden && state && selected !== business) draw()
       }
     }
   }
@@ -195,6 +196,163 @@
     }
   }
   let viewVersion = 0
+  const planner = LifeDecision.editor(by('business-fields'), true)
+  const businessForm = by('business-form')
+  const question = by('business-question')
+  const sources = by('business-sources')
+  const instructions = sources.textContent
+  const output = by('business-output')
+  const report = by('business-report')
+  const reviewButton = by('business-review')
+  let linked = []
+  let calculation
+  let pendingReview
+  let attempt = 0
+  function invalidate() {
+    attempt++
+    pendingReview?.abort()
+    pendingReview = null
+    calculation = null
+    output.replaceChildren()
+    report.replaceChildren()
+    reviewButton.hidden = true
+    reviewButton.disabled = false
+  }
+  function resetBusiness() {
+    invalidate()
+    linked = []
+    sources.textContent = instructions
+    planner.fill({ scenario: planner.select.value, refunds: 0, fixedCost: 0, upfront: 0 })
+    question.value =
+      planner.select.selectedIndex === 0
+        ? '要不要全职做课？'
+        : planner.select.selectedIndex === 1
+          ? '是否扩大投流？'
+          : '现在适合买设备吗？'
+  }
+  planner.select.onchange = resetBusiness
+  businessForm.oninput = () => {
+    invalidate()
+    if (linked.length) {
+      const values = planner.read()
+      const kept = linked.filter((item) => values[item.field] === item.value)
+      sources.textContent = kept.length
+        ? '来自已授权记忆 · ' + kept.map((item) => item.topic).join('、')
+        : '使用手动输入'
+    }
+  }
+  by('fill-business').onclick = async () => {
+    invalidate()
+    const id = attempt
+    try {
+      const { items } = await call({ action: 'decision-inputs', revision: state.revision })
+      if (id !== attempt) return
+      const changes = items.filter((item) => {
+        const field = planner.fields[item.field]
+        return field.value !== '' && field.valueAsNumber !== item.value
+      })
+      if (
+        changes.length &&
+        !confirm(
+          '用记忆中的数字替换以下输入？\n' +
+            changes.map((item) => item.topic + ' · ' + item.value).join('\n'),
+        )
+      )
+        return
+      linked = items
+      for (const item of items) planner.fields[item.field].value = item.value
+      planner.limits()
+      sources.textContent = items.length
+        ? '已填入 · ' + items.map((item) => item.topic).join('、') + '。请核对数值。'
+        : '暂无可用数字。' + instructions
+    } catch (e) {
+      if (id === attempt) message(e.message)
+    }
+  }
+  businessForm.onsubmit = async (e) => {
+    e.preventDefault()
+    invalidate()
+    const id = attempt
+    message('')
+    const payload = {
+      input: planner.read(),
+      question: question.value.trim(),
+      revision: state.revision,
+    }
+    try {
+      const { result, simulation } = await call({ ...payload, action: 'decision' })
+      if (id !== attempt) return
+      calculation = payload
+      output.append(el('h3', result.title), el('p', result.detail))
+      const numbers = el('div', '')
+      numbers.className = 'business-metrics'
+      LifeDecision.metrics(numbers, result)
+      output.append(
+        numbers,
+        el(
+          'small',
+          '净收入扣除固定成本。现金底线为一次投入加三个月固定成本，回收期按当前月净收入估算。',
+        ),
+      )
+      for (const branch of simulation.branches) {
+        const card = el('article', '')
+        card.append(
+          el('b', (branch.recommended ? '推荐 · ' : '') + branch.title),
+          el('p', branch.summary),
+          el('small', branch.nextAction),
+        )
+        output.append(card)
+      }
+      if (simulation.missing.length) output.append(el('p', simulation.missing.join('。')))
+      reviewButton.hidden = local
+      output.scrollIntoView({ block: 'nearest' })
+    } catch (e) {
+      if (id === attempt) message(e.message)
+    }
+  }
+  reviewButton.onclick = async () => {
+    if (!calculation) return
+    const id = attempt
+    const { input, question } = calculation
+    const preview = Array.from(by('business-fields').querySelectorAll('label'))
+      .map((label) => {
+        const field = by(label.htmlFor)
+        return (
+          label.textContent +
+          ' · ' +
+          (field === planner.select
+            ? field.selectedOptions[0].textContent
+            : (input[field.name] ?? '待核实'))
+        )
+      })
+      .join('\n')
+    if (
+      !confirm(
+        '将经营问题和以下数字发送给 DeepSeek，最多 4 次计费调用。仅发送经营数据与计算结果。\n' +
+          question +
+          '\n' +
+          preview,
+      )
+    )
+      return
+    pendingReview = new AbortController()
+    reviewButton.disabled = true
+    report.textContent = '正在推演并交叉复核…'
+    try {
+      const result = await call(
+        { ...calculation, action: 'decision-review', confirm: true },
+        pendingReview.signal,
+      )
+      if (id === attempt) LifeDecision.review(report, result)
+    } catch (e) {
+      if (id === attempt) {
+        report.textContent = '模型复核未完成。'
+        message(e.message)
+      }
+    } finally {
+      if (id === attempt) reviewButton.disabled = false
+    }
+  }
   function drawAccess() {
     by('cloud-total').textContent = state.rows.filter((r) => r.cloud).length + ' 条'
     by('tools-total').textContent = state.rows.filter((r) => r.tools).length + ' 条'
@@ -283,12 +441,15 @@
     const service = services.includes(selected)
     by('service-view').hidden = !service
     by('connections').hidden = selected !== access
+    by('business').hidden = selected !== business
+    planner.select.value = 'course'
+    resetBusiness()
     by('activity').hidden = selected !== log
     if (service) {
       by('profile-list').hidden = true
       message('')
       if (selected === access) drawAccess()
-      else showLog()
+      else if (selected === log) showLog()
       return
     }
     for (const id of ['library-tools', 'try-recall', 'privacy-controls'])
@@ -390,8 +551,9 @@
     detail.scrollTop = 0
     by('topic').focus()
   }
-  async function call(data) {
+  async function call(data, signal) {
     const res = await fetch('/personal', {
+      signal,
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Studio': document.body.dataset.session },
       body: JSON.stringify(data),
@@ -492,6 +654,7 @@
     }
   }
   panel.onclose = () => {
+    resetBusiness()
     viewVersion++
     by('service-view').hidden = true
     for (const id of ['service-links', 'access-list', 'activity-list', 'verified'])
