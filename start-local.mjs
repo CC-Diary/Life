@@ -19,7 +19,9 @@ async function status() {
       data.mode !== 'server' ||
       !data.capabilities?.personalMemory ||
       !data.capabilities.stage ||
-      !data.capabilities.decisionJournal
+      !data.capabilities.decisionJournal ||
+      !data.capabilities.lifeDashboard ||
+      data.installed !== (process.env.LIFEOS_INSTALLED === '1')
     )
       return 'occupied'
     return data.capabilities.chat === false ? 'local' : 'cloud'

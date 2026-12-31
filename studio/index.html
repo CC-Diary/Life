@@ -11,6 +11,16 @@
     <script defer src="app.js"></script>
     <script defer src="microphone.js"></script>
     <link rel="stylesheet" href="profile.css" />
+    <link rel="stylesheet" href="insights.css" />
+    <link rel="stylesheet" href="goals.css" />
+    <link rel="stylesheet" href="vault.css" />
+    <link rel="stylesheet" href="scenarios.css" />
+    <link rel="stylesheet" href="reports.css" />
+    <script defer src="insights.js"></script>
+    <script defer src="goals.js"></script>
+    <script defer src="scenarios.js"></script>
+    <script defer src="vault.js"></script>
+    <script defer src="reports.js"></script>
     <script defer src="decision.js"></script>
     <script defer src="workbench.js"></script>
     <script defer src="profile.js"></script>
@@ -106,14 +116,15 @@
         记忆
       </button>
       <dialog id="profile" aria-labelledby="profile-title">
-        <nav id="memory-nav" aria-label="记忆分类">
+        <nav id="memory-nav" aria-label="LifeOS 导航">
           <div class="profile-top">
             <h2>LifeOS</h2>
             <button id="menu-close" aria-label="收起菜单">关闭</button>
           </div>
-          <div id="library-links"></div>
           <div class="nav-heading">决策与服务</div>
           <div id="service-links"></div>
+          <div class="nav-heading">个人记忆</div>
+          <div id="library-links"></div>
           <div class="nav-heading">按分类</div>
           <div id="category-links"></div>
           <small class="storage-badge">
@@ -132,7 +143,7 @@
         </nav>
         <div id="memory-detail">
           <div class="profile-top pane-heading">
-            <button id="nav-back" aria-label="返回记忆分类">
+            <button id="nav-back" aria-label="打开导航">
               <svg
                 viewBox="0 0 24 24"
                 fill="none"
@@ -149,6 +160,7 @@
           <p id="profile-alert" role="status"></p>
           <div id="service-view" hidden>
             <div id="workbench" hidden></div>
+            <div id="personal-tool" hidden></div>
             <div id="business" hidden>
               <p>按场景暂存基础输入，关闭面板后清空。只有主动保存的决策会留在本机。</p>
               <details class="quick-entry">
@@ -165,7 +177,7 @@
                 <button type="submit">在本机测算</button>
               </form>
               <div id="business-output" aria-live="polite"></div>
-              <button type="button" id="business-review" hidden>用 DeepSeek 做三角色推演</button>
+              <button type="button" id="business-review" hidden>DeepSeek 三方推演与反方质疑</button>
               <div id="business-report" role="status"></div>
             </div>
             <div id="connections" hidden>

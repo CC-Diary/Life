@@ -12,8 +12,49 @@ function text(value: unknown, label: string, max: number, optional = false) {
   return value.trim()
 }
 
-function snapshot(body: Record<string, unknown>) {
-  const question = text(body.question, '经营问题', 120)
+type Plan = { title: string; monthly: number; upfront: number; detail: string }
+type Calculator = (scenario: string, inputs: Record<string, number>) => Plan[]
+
+function lifeSnapshot(body: Record<string, unknown>, calculate?: Calculator) {
+  const { scenario, inputs } = body
+  if (
+    !calculate ||
+    typeof scenario !== 'string' ||
+    !['career', 'startup', 'education', 'purchase'].includes(scenario)
+  )
+    throw new MemoryError('请选择人生决策场景')
+  if (!inputs || typeof inputs !== 'object' || Array.isArray(inputs))
+    throw new MemoryError('请检查输入')
+  const entries = Object.entries(inputs)
+  if (
+    !entries.length ||
+    entries.length > 24 ||
+    entries.some(([k, v]) => !k || k.length > 40 || !safeContent(k) || !Number.isFinite(v))
+  )
+    throw new MemoryError('请检查场景参数')
+  const values = Object.fromEntries(entries) as Record<string, number>
+  try {
+    const plans = calculate(scenario, values)
+    if (plans.length !== 3) throw new Error()
+    const forecasts = plans.map(({ title, monthly, upfront, detail }) => {
+      if (!Number.isSafeInteger(monthly) || !Number.isSafeInteger(upfront) || upfront < 0)
+        throw new Error()
+      return {
+        title,
+        monthly,
+        upfront,
+        detail,
+        periods: [3, 6, 12].map((n) => n * monthly - upfront),
+      }
+    })
+    return { custom: { scenario, inputs: values, plans }, forecasts }
+  } catch {
+    throw new MemoryError('无法计算此方案，请核对全部参数。')
+  }
+}
+
+function snapshot(body: Record<string, unknown>, calculate?: Calculator) {
+  const question = text(body.question, '决策问题', 120)
   const note = text(body.note, '行动计划', 500, true)
   const { due, plan } = body
   if (
@@ -23,7 +64,9 @@ function snapshot(body: Record<string, unknown>) {
     new Date(due).toISOString().slice(0, 10) !== due
   )
     throw new MemoryError('请选择有效的复盘日期')
-  if (plan !== 0 && plan !== 1 && plan !== 2) throw new MemoryError('请选择经营策略')
+  if (plan !== 0 && plan !== 1 && plan !== 2) throw new MemoryError('请选择策略')
+  if (body.action === 'journal-life')
+    return { question, plan, due, note, created: Date.now(), ...lifeSnapshot(body, calculate) }
   if (!body.input || typeof body.input !== 'object') throw new MemoryError('请填写经营参数')
   // Store only numeric inputs and the scenario, never linked memories or client-supplied results.
   const s = body.input as Scenario
@@ -76,13 +119,18 @@ function connect(file: string) {
   }
 }
 
-export function openJournal(file = join(dirname(personalPath()), 'journal.sqlite')) {
+export function openJournal(
+  file = join(dirname(personalPath()), 'journal.sqlite'),
+  calculate?: Calculator,
+) {
   const db = connect(file)
   function run(body: Record<string, unknown>): { items: Entry[] } {
     try {
       const { action, id, actual } = body
-      if (action === 'journal-save') {
-        db.prepare('INSERT INTO decisions(snapshot) VALUES (?)').run(JSON.stringify(snapshot(body)))
+      if (action === 'journal-save' || action === 'journal-life') {
+        db.prepare('INSERT INTO decisions(snapshot) VALUES (?)').run(
+          JSON.stringify(snapshot(body, calculate)),
+        )
       } else if (action === 'journal-review' || action === 'journal-delete') {
         if (typeof id !== 'number' || !Number.isSafeInteger(id) || id < 1)
           throw new MemoryError('请选择决策记录')

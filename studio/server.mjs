@@ -12,6 +12,9 @@ import { decision, inputsFromMemory } from '../src/simulation/personal.ts'
 import { forecast, ScenarioError } from '../src/simulation/engine.ts'
 import { extract } from '../src/simulation/extract.ts'
 import { openJournal } from '../src/core/journal.ts'
+import { openGoals } from '../src/core/goals.ts'
+import { createVault } from './vault.mjs'
+import './scenarios.js'
 import { deepSeek } from '../src/chat/deepseek.ts'
 import { openStage } from '../src/stage/store.ts'
 import { verifyPair } from '../src/stage/probe.ts'
@@ -31,7 +34,19 @@ if (!key && !profileOnly) {
 const generate = key ? provider({ key }) : null
 const search = !key || process.env.STUDIO_WEB_SEARCH === '0' ? null : searchProvider({ key })
 const reviewDecision = key ? createReview(deepSeek(key)) : null
-let personal, activity, stage, handleStage, journal
+let personal, activity, stage, handleStage, journal, goals, vault
+function closeStores() {
+  active?.abort()
+  for (const s of sessions.values()) wipe(s)
+  personal?.close()
+  journal?.close()
+  activity?.close()
+  goals?.close()
+  personal = journal = activity = goals = undefined
+}
+function historyStore() {
+  return (journal ??= openJournal(undefined, globalThis.LifeScenarioModel.calculate))
+}
 function profile() {
   personal ??= openPersonal()
   if (!activity) {
@@ -88,6 +103,10 @@ const assets = new Map(
     'app.js',
     'profile.js',
     'workbench.js',
+    ...['insights', 'goals', 'scenarios', 'vault', 'reports'].flatMap((name) => [
+      name + '.js',
+      name + '.css',
+    ]),
     'profile.css',
   ].map((f) => ['/' + f, f]),
 )
@@ -135,12 +154,14 @@ const server = createServer(async (req, res) => {
         return res.end(
           JSON.stringify({
             service: STUDIO_SERVICE,
+            installed: process.env.LIFEOS_INSTALLED === '1',
             version: STUDIO_VERSION,
             mode: 'server',
             capabilities: {
               chat: !!key,
               personalMemory: true,
               decisionJournal: true,
+              lifeDashboard: true,
               stage: true,
               microphone: !profileOnly,
               tts: !profileOnly,
@@ -195,7 +216,7 @@ const server = createServer(async (req, res) => {
     let raw = ''
     for await (const b of req) {
       raw += b.toString('latin1')
-      if (raw.length > 4096) return fail(413)
+      if (raw.length > (req.url === '/personal' ? 16384 : 4096)) return fail(413)
     }
     const body = JSON.parse(Buffer.from(raw, 'latin1').toString())
     const json = (value, status = 200) => {
@@ -211,18 +232,41 @@ const server = createServer(async (req, res) => {
     if (req.url === '/personal') {
       try {
         const personal = profile()
+        if (typeof body.action === 'string' && body.action.startsWith('goal-')) {
+          goals ??= openGoals()
+          return json(goals.run(body))
+        }
+        if (typeof body.action === 'string' && body.action.startsWith('vault-')) {
+          if (verifying && body.action === 'vault-restore')
+            throw new MemoryError('正在验证工具读取，请完成后再恢复。')
+          if (!activity) throw new MemoryError('调用记录库不可用，无法完整备份。')
+          goals ??= openGoals()
+          historyStore()
+          vault ??= createVault({ closeStores })
+          const result = vault.run(body)
+          if (result.restored) sessions.clear()
+          return json(result)
+        }
         if (body.action === 'decision-extract') {
           if (typeof body.text !== 'string' || body.text.length > 600)
             throw new MemoryError('请提供 600 字以内的经营描述。')
           return json({ items: extract(body.text) })
         }
         if (
-          ['journal-list', 'journal-save', 'journal-review', 'journal-delete'].includes(body.action)
+          [
+            'journal-list',
+            'journal-save',
+            'journal-life',
+            'journal-review',
+            'journal-delete',
+          ].includes(body.action)
         ) {
-          if (body.action === 'journal-save' && body.revision !== personal.read().revision)
+          if (
+            ['journal-save', 'journal-life'].includes(body.action) &&
+            body.revision !== personal.read().revision
+          )
             throw new MemoryError('记忆已变化，请重新打开面板后测算。')
-          journal ??= openJournal()
-          return json(journal.run(body))
+          return json(historyStore().run(body))
         }
         if (body.action === 'decision-inputs') {
           const snapshot = personal.read()
@@ -244,7 +288,7 @@ const server = createServer(async (req, res) => {
           try {
             const signal = AbortSignal.any([controller.signal, abort.signal])
             const report = await reviewDecision(body.question, body.input, signal)
-            if (personal.read().revision !== body.revision || signal.aborted)
+            if (signal.aborted || personal.read().revision !== body.revision)
               throw new MemoryError('授权已变化，请重新推演。')
             return json(report)
           } finally {
@@ -419,9 +463,8 @@ for (const sig of ['SIGINT', 'SIGTERM'])
   process.on(sig, () => {
     stopListener()
     stopWorker()
-    personal?.close()
-    journal?.close()
-    activity?.close()
+    vault?.close()
+    closeStores()
     stage?.close()
     process.exit()
   })

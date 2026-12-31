@@ -1,0 +1,41 @@
+#profile .vault-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+#profile .vault-intro {
+  background: radial-gradient(ellipse at top right, #21493e, transparent 72%), #16231f;
+  border: 1px solid #355448;
+  border-radius: 18px;
+  padding: clamp(16px, 3cqw, 30px);
+}
+#profile .vault-intro h3 {
+  margin: 6px 0;
+  font-size: 24px;
+}
+#profile .vault-intro small:first-child,
+#profile .vault-shell article > b {
+  color: #a1e7cc;
+}
+#profile .vault-shell label {
+  display: block;
+  margin: 10px 0;
+  font-size: 14px;
+}
+#profile .vault-entry {
+  display: grid;
+  gap: 0 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+}
+#profile .vault-shell article:first-of-type > button:first-of-type {
+  background: #a1e7cc;
+  color: #153328;
+}
+#profile .vault-shell small {
+  overflow-wrap: anywhere;
+}
+#profile .vault-shell input,
+#profile .vault-shell select {
+  min-width: 0;
+  font-size: 16px;
+}

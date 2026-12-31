@@ -16,7 +16,10 @@
     demo = '比赛演示',
     business = '经营推演',
     home = '决策工作台',
-    services = [home, business, access, log, demo]
+    goals = '目标与任务',
+    scenarios = '人生决策',
+    backup = '备份与恢复',
+    services = [home, goals, business, scenarios, access, log, backup, demo]
   let selected = all
   let state,
     editing,
@@ -131,6 +134,9 @@
   }
   by('try-query').oninput = () => by('try-result').replaceChildren()
   const icons = {
+    目标与任务: 'M4 6l2 2 4-4M4 13l2 2 4-4M4 20l2 2 4-4M13 6h8M13 13h8M13 20h8',
+    人生决策: 'M12 21v-8m0 0L5 6m7 7 7-7M4 11V5h6M14 5h6v6',
+    备份与恢复: 'M12 2 4 5v6q0 8 8 11 8-3 8-11V5zM12 16V7m-4 4 4-4 4 4',
     决策工作台: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
     经营推演: 'M4 4v16h16M7 15l5-6 3 3 5-7',
     'AI 连接与授权': 'M8 11V7a4 4 0 1 1 8 0v4M5 11h14v10H5zM12 15v2',
@@ -168,7 +174,7 @@
       by(zone).append(entry)
     }
   }
-  function navigate(name) {
+  function navigate(name, seed) {
     if (panel.dataset.saving) return
     if (!form.hidden && name !== selected && !confirm('离开编辑，放弃未保存的内容？')) return
     if (!form.hidden && name === selected) return
@@ -183,7 +189,7 @@
     find.value = ''
     resetPreview()
     panel.classList.remove('show-menu')
-    draw()
+    draw(seed)
     detail.scrollTop = 0
     by('profile-title').focus({ preventScroll: true })
   }
@@ -200,7 +206,31 @@
   }
   let viewVersion = 0
   const planner = LifeDecision.editor(by('business-fields'), true)
-  const desk = createWorkbench({ call, el, button, navigate, business, home })
+  const openGoal = (seed) => navigate(goals, seed)
+  const desk = createWorkbench({
+    call,
+    el,
+    button,
+    navigate,
+    business,
+    home,
+    openGoal,
+    remember: (fact) => edit(existing(fact.topic), fact),
+    actions: {
+      create: () => navigate(business),
+      memory: () => navigate(all),
+      goals: () => navigate(goals),
+      backup: () => navigate(backup),
+      scenarios: () => navigate(scenarios),
+    },
+  })
+  const tool = by('personal-tool')
+  function showTool() {
+    const container = el('div', '')
+    tool.replaceChildren(container)
+    tool.hidden = false
+    return container
+  }
   const scenarioDrafts = new Map()
   const description = by('business-description')
   let scenario = 'course'
@@ -371,7 +401,7 @@
       .join('\n')
     if (
       !confirm(
-        '将经营问题和以下数字发送给 DeepSeek，最多 4 次计费调用。仅发送经营数据与计算结果。\n' +
+        '同一 DeepSeek 模型先给出三组假设，再进行反方质疑和交叉复核。发送经营问题、以下数字、计算结果及本轮观点，最多 5 次计费调用。\n' +
           question +
           '\n' +
           preview,
@@ -380,7 +410,7 @@
       return
     pendingReview = new AbortController()
     reviewButton.disabled = true
-    report.textContent = '正在推演并交叉复核…'
+    report.textContent = '正在生成三方假设、反方质疑与综合复核…'
     try {
       const result = await call(
         { ...calculation, action: 'decision-review', confirm: true },
@@ -464,8 +494,10 @@
   by('clear-log').onclick = () => {
     if (confirm('清空本机调用记录？已确认的记忆会保留。')) showLog('clear-activity')
   }
-  function draw() {
+  function draw(seed) {
     viewVersion++
+    tool.hidden = true
+    tool.replaceChildren()
     form.hidden = true
     by('profile-list').hidden = false
     message(error)
@@ -494,7 +526,18 @@
       message('')
       if (selected === access) drawAccess()
       else if (selected === home) desk.dashboard()
-      else if (selected === log) showLog()
+      else if (selected === goals) renderGoals(showTool(), call, seed)
+      else if (selected === backup) renderVault(showTool(), call)
+      else if (selected === scenarios) {
+        const container = showTool()
+        renderScenarios(container, {
+          goal: openGoal,
+          save: async (data) => {
+            await call({ ...data, action: 'journal-life', revision: state.revision })
+            if (container.isConnected) navigate(home)
+          },
+        })
+      } else if (selected === log) showLog()
       return
     }
     for (const id of ['library-tools', 'try-recall', 'privacy-controls'])
@@ -703,6 +746,7 @@
     }
   }
   panel.onclose = () => {
+    tool.replaceChildren()
     desk.clear()
     scenarioDrafts.clear()
     resetBusiness()

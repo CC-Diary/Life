@@ -1,5 +1,5 @@
 'use strict'
-window.createWorkbench = ({ call, el, button, navigate, business, home }) => {
+window.createWorkbench = ({ call, el, button, navigate, home, openGoal, remember, actions }) => {
   const root = document.getElementById('workbench')
   const money = (n) => n.toLocaleString('zh-CN') + ' 元'
   const date = (offset = 0) => {
@@ -172,20 +172,23 @@ window.createWorkbench = ({ call, el, button, navigate, business, home }) => {
     generation++
     root.replaceChildren()
   }
-  async function dashboard() {
+  function lesson(item, target) {
+    const diff = item.actual - target.monthly
+    const unit = item.custom ? '月净增益' : '月净收入'
+    const delta =
+      diff === 0 ? '与预期一致' : `比预期${diff > 0 ? '多' : '少'}${money(Math.abs(diff))}`
+    const tip = diff < 0 ? '下次先验证成本与收益假设。' : '下次复核结果能否持续。'
+    const start = `${target.title}：${unit}预计${money(target.monthly)}，实际${money(item.actual)}，${delta}。`
+    let text = start + (item.reflection ? `复盘：${item.reflection}` : tip)
+    if (text.length > 140) text = text.slice(0, 139).replace(/[\uD800-\uDBFF]$/, '') + '…'
+    return { category: '经历', topic: `决策复盘 ${item.id}`, text }
+  }
+  async function dashboard(focusId) {
     clear()
     const id = generation
-    const hero = el('div', '')
-    hero.className = 'desk-hero'
-    hero.append(
-      el('small', 'LIFEOS   /   ' + date()),
-      el('h3', '决策与复盘'),
-      el('p', '从本月收支出发，比较三种选择，再用实际结果检验判断。'),
-      button('＋ 新建推演', () => navigate(business)),
-      button('管理个人记忆', () => navigate('全部记忆')),
-    )
     const list = el('div', '正在读取本机记录…')
-    root.append(hero, list)
+    list.className = 'journal-list'
+    root.append(list)
     try {
       const { items } = await call({ action: 'journal-list' })
       if (id !== generation) return
@@ -193,22 +196,41 @@ window.createWorkbench = ({ call, el, button, navigate, business, home }) => {
         .filter((i) => i.actual === null)
         .sort((a, b) => a.due.localeCompare(b.due))
       const done = items.filter((i) => i.actual !== null)
-      const stats = el('div', '')
-      stats.className = 'desk-stats'
-      for (const [name, n] of [
-        ['执行中', pending.length],
-        ['到期未复盘', pending.filter((i) => i.due <= date()).length],
-        ['已复盘', done.length],
-      ]) {
-        const cell = el('div', '')
-        cell.append(el('small', name), el('strong', n))
-        stats.append(cell)
-      }
-      list.replaceChildren(stats)
+      list.replaceChildren()
+      root.replaceChildren()
+      window.renderInsights(root, items, actions)
+      root.append(list)
       const header = el('div', '')
       header.className = 'profile-top'
-      header.append(el('h3', '决策记录'), button('刷新', dashboard))
+      header.append(
+        el('h3', '决策记录 · ' + items.length),
+        button('刷新', () => dashboard()),
+      )
       list.append(header)
+      const cards = []
+      if (items.length) {
+        const filters = el('div', '')
+        filters.className = 'journal-filter'
+        const search = el('input', '')
+        search.type = 'search'
+        search.placeholder = '搜索问题、方案或复盘'
+        search.setAttribute('aria-label', search.placeholder)
+        const filter = el('select', '')
+        filter.setAttribute('aria-label', '决策状态')
+        for (const name of ['全部状态', '执行中', '已到期', '已复盘'])
+          filter.add(new Option(name, name))
+        const feedback = el('small', '')
+        feedback.setAttribute('role', 'status')
+        search.oninput = filter.onchange = () => {
+          const q = search.value.trim().toLowerCase()
+          for (const { card, status, keywords } of cards)
+            card.hidden =
+              (filter.selectedIndex !== 0 && filter.value !== status) || !keywords.includes(q)
+          feedback.textContent = cards.some((c) => !c.card.hidden) ? '' : '没有符合条件的决策。'
+        }
+        filters.append(search, filter)
+        list.append(filters, feedback)
+      }
       if (!items.length)
         list.append(el('p', '还没有记录。在经营推演中核实付费人数，选择方案和复盘日期后保存。'))
       for (const item of [...pending, ...done]) {
@@ -224,29 +246,62 @@ window.createWorkbench = ({ call, el, button, navigate, business, home }) => {
         card.append(
           heading,
           el('h3', item.question),
-          el('p', target.title + ' · 预计月净收入 ' + money(target.monthly)),
+          el(
+            'p',
+            target.title +
+              (item.custom ? ' · 预计月净增益 ' : ' · 预计月净收入 ') +
+              money(target.monthly),
+          ),
         )
         if (item.note) card.append(el('p', '行动 · ' + item.note))
         if (reviewed) {
           const diff = item.actual - target.monthly
+          const fact = lesson(item, target)
+          const summary = el('div', '')
+          summary.className = 'review-summary'
+          summary.append(
+            el('small', '自动摘要 · 仅本机生成'),
+            el('p', fact.text),
+            button('确认并写入记忆…', () => remember(fact)),
+          )
           card.append(
             el('b', `实际 ${money(item.actual)} · 偏差 ${diff > 0 ? '+' : ''}${money(diff)}`),
-            el('p', item.reflection),
+            summary,
           )
+          if (item.reflection && !fact.text.includes(item.reflection))
+            card.append(el('p', item.reflection))
         }
         const snapshot = el('details', '')
         const s = item.input
-        snapshot.append(
-          el('summary', '查看当时的参数与方案'),
-          el(
-            'small',
-            `目标 ${money(s.monthlyTarget)} · 每笔 ${money(s.unitNetIncome)} · 线索 ${s.leads} · 付费 ${s.paid} · 退款 ${s.refunds} · 固定成本 ${money(s.fixedCost)} · 投入 ${money(s.upfront)} · 可用现金 ${s.reserve === null ? '未知' : money(s.reserve)} · 工时 ${s.hours ?? '未知'}`,
-          ),
-          comparison(item.forecasts),
-        )
+        snapshot.append(el('summary', '查看当时的参数与方案'))
+        if (item.custom) {
+          snapshot.append(
+            el(
+              'small',
+              Object.entries(item.custom.inputs)
+                .map(([k, v]) => `${k} ${v}`)
+                .join(' · '),
+            ),
+            LifeDecision.comparison(item.forecasts),
+          )
+          for (const row of item.forecasts)
+            snapshot.append(el('p', `${row.title} · 一次成本 ${money(row.upfront)}。${row.detail}`))
+        } else
+          snapshot.append(
+            el(
+              'small',
+              `目标 ${money(s.monthlyTarget)} · 每笔 ${money(s.unitNetIncome)} · 线索 ${s.leads} · 付费 ${s.paid} · 退款 ${s.refunds} · 固定成本 ${money(s.fixedCost)} · 投入 ${money(s.upfront)} · 可用现金 ${s.reserve === null ? '未知' : money(s.reserve)} · 工时 ${s.hours ?? '未知'}`,
+            ),
+            comparison(item.forecasts),
+          )
         const form = el('form', '')
         form.hidden = true
-        const actual = field(form, '实际月净收入（元，可为负）', 'number', item.actual ?? '')
+        const actual = field(
+          form,
+          item.custom ? '实际月净增益（相对原方案，元）' : '实际月净收入（元，可为负）',
+          'number',
+          item.actual ?? '',
+        )
         const reflection = field(
           form,
           '哪些假设不成立？下次如何改进？',
@@ -260,10 +315,13 @@ window.createWorkbench = ({ call, el, button, navigate, business, home }) => {
             actual: actual.valueAsNumber,
             reflection: reflection.value,
           })
-          if (generation === id) dashboard()
+          if (generation === id) dashboard(item.id)
         })
         card.append(
           snapshot,
+          button('拆成任务', () =>
+            openGoal({ title: item.question, note: item.note || target.title, due: item.due }),
+          ),
           button(reviewed ? '修改复盘' : '记录实际结果', () => {
             form.hidden = !form.hidden
             if (!form.hidden) actual.focus()
@@ -278,10 +336,21 @@ window.createWorkbench = ({ call, el, button, navigate, business, home }) => {
             }
           }),
           form,
+          window.reportButtons(item),
         )
+        cards.push({
+          card,
+          status,
+          keywords: [item.question, target.title, item.note, item.reflection]
+            .join(' ')
+            .toLowerCase(),
+        })
         list.append(card)
+        if (focusId === item.id) card.scrollIntoView({ block: 'start' })
       }
     } catch (err) {
+      if (id !== generation) return
+      if (!list.isConnected) root.append(list)
       list.textContent = err.message
     }
   }

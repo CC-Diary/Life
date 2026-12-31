@@ -13,7 +13,8 @@ globalThis.fetch=async(url,options)=>{
   const example=JSON.parse(q)
   if(example.角色){
     if(messages.length!==2||q.includes('短片'))throw Error('mixed data')
-    const answer=example.角色==='交叉复核'?{check:'核对收款明细'}:
+    const answer=example.角色==='交叉复核'?{check:'核对收款明细',disagreement:'分歧在转化率'}:
+      example.角色==='反方质疑'?{target:'增长',counterexample:'优惠到期转化下降',evidence:'核实订单',stop:'出现亏损暂停'}:
       {orders:9,assumption:'维持转化',action:'少量试课',stop:'亏损即停'}
     return Response.json({choices:[{message:{role:'assistant',content:JSON.stringify(answer)},finish_reason:'stop'}],
       usage:{prompt_tokens:100,completion_tokens:50}})
@@ -78,6 +79,16 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as pw:
         page.fill('#workbench article input[type=number]','5200')
         page.get_by_text('保存复盘', exact=True).click()
         expect(page.locator('#workbench')).to_contain_text('偏差 +200')
+        expect(page.locator('.review-summary')).to_contain_text('多200')
+        page.get_by_text('现金流预测',exact=True).click()
+        expect(page.locator('.li-body svg')).to_be_visible()
+        page.set_viewport_size({'width':375,'height':812})
+        for tab in ['人生决策','目标与任务','备份与恢复','决策工作台']:
+            page.click('#nav-back')
+            page.click(f'[data-category="{tab}"]')
+            page.wait_for_selector('#workbench:not([hidden]) .desk-hero, #personal-tool:not([hidden]) button')
+            assert page.locator('#memory-detail').evaluate('(n)=>n.scrollWidth<=n.clientWidth+1'),tab
+        page.set_viewport_size({'width':1280,'height':800})
         page.click('[data-category="全部记忆"]')
         page.click('#new-memory')
         page.fill('#topic','年度目标')

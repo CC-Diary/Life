@@ -233,6 +233,36 @@ button[type='submit']:hover {
   border: 1px solid #555;
 }
 @media (max-width: 520px) {
+  body {
+    overflow-wrap: anywhere;
+  }
+  button,
+  summary {
+    min-height: 44px;
+    touch-action: manipulation;
+  }
+  input,
+  select {
+    font-size: 16px;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .grid > *,
+  .branches,
+  .branch,
+  .branch-row > * {
+    min-width: 0;
+  }
+  .branch-head {
+    flex-wrap: wrap;
+  }
+  .forecast-chart > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #notice:not(:empty) {
+    width: 90vw;
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
   #change .scenario-fields {
     grid-template-columns: 1fr;
     gap: 4px;

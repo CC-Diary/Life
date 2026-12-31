@@ -1,0 +1,83 @@
+.report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px;
+}
+.report-actions small:empty,
+#life-print-sheet {
+  display: none;
+}
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+  html:has(body.life-printing),
+  body.life-printing {
+    display: block !important;
+    height: auto !important;
+    width: auto !important;
+    overflow: visible !important;
+    padding: 0;
+    margin: 0;
+    color-scheme: light;
+    background: white !important;
+  }
+  body.life-printing > :not(#life-print-sheet),
+  body.life-printing dialog,
+  body.life-printing dialog::backdrop {
+    display: none !important;
+    background: transparent !important;
+    backdrop-filter: none !important;
+  }
+  body.life-printing #life-print-sheet {
+    display: table !important;
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font:
+      9.5pt/1.45 'Microsoft YaHei',
+      'PingFang SC',
+      sans-serif;
+    color: #17323d;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  #life-print-sheet tr {
+    break-inside: avoid;
+  }
+  #life-print-sheet tr.heading {
+    break-after: avoid;
+  }
+  #life-print-sheet td {
+    border-bottom: 0.25mm solid #dae7ec;
+    padding: 1.1mm 1.8mm;
+    overflow-wrap: anywhere;
+    vertical-align: top;
+  }
+  #life-print-sheet .title td {
+    font-size: 17pt;
+    font-weight: 700;
+    border-top: 1.3mm solid #157568;
+    padding: 3mm 1mm;
+  }
+  #life-print-sheet .heading td {
+    background: #dbefea;
+    color: #104c41;
+    font-size: 11pt;
+    font-weight: 700;
+    padding-block: 1.8mm;
+  }
+  #life-print-sheet .data td:first-child {
+    font-weight: 600;
+  }
+  #life-print-sheet .amount {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+  #life-print-sheet .hint td {
+    color: #465c69;
+    font-size: 8.5pt;
+  }
+}

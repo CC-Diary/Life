@@ -104,7 +104,10 @@ window.LifeDecision = (() => {
       : '模型复核未完成，保留本机测算'
     const guard = document.createElement('p')
     guard.textContent = '本机校验 · ' + report.guard
-    box.replaceChildren(heading, guard)
+    const source = document.createElement('small')
+    source.textContent = '同一 DeepSeek 模型模拟不同视角，并非独立专家。' +
+      (report.calls == null ? '' : `本轮发起 ${report.calls} 次请求。`)
+    box.replaceChildren(heading, source, guard)
     for (const role of report.results) {
       const line = document.createElement('article')
       const title = document.createElement('b')
@@ -126,6 +129,39 @@ window.LifeDecision = (() => {
         line.append(p)
       }
       box.append(line)
+    }
+    if (report.notice) {
+      const notice = document.createElement('p')
+      notice.textContent = report.notice
+      box.append(notice)
+    }
+    if (report.valid < 2) {
+      const skipped = document.createElement('p')
+      skipped.textContent = '有效假设不足两组，未启动反方质疑和交叉复核。'
+      box.append(skipped)
+      return
+    }
+    const critic = document.createElement('article')
+    const title = document.createElement('b')
+    const challenge = report.challenge
+    title.textContent = challenge ? '反方质疑 · ' + challenge.target : '反方质疑未完成'
+    critic.append(title)
+    if (challenge) {
+      for (const text of [
+        '假设反例 · ' + challenge.counterexample,
+        '待核证据 · ' + challenge.evidence,
+        '停止条件 · ' + challenge.stop,
+      ]) {
+        const line = document.createElement('p')
+        line.textContent = text
+        critic.append(line)
+      }
+    }
+    box.append(critic)
+    if (report.disagreement) {
+      const conflict = document.createElement('p')
+      conflict.textContent = '分歧与盲点 · ' + report.disagreement
+      box.append(conflict)
     }
     const summary = document.createElement('p')
     summary.textContent = report.critique

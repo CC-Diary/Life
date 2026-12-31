@@ -1,0 +1,77 @@
+#profile .life-scenarios {
+  container-type: inline-size;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+#profile .life-scenarios form {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.life-scenarios .sc-fields,
+.life-scenarios .sc-choices,
+.life-scenarios .sc-plans,
+.life-scenarios .sc-actions {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#profile .life-scenarios .sc-choices button,
+#profile .life-scenarios .sc-actions button {
+  min-height: 44px;
+  padding-inline: 8px;
+  border-radius: 12px;
+  margin: 0;
+}
+#profile .life-scenarios .sc-choices button[aria-pressed='true'],
+#profile .life-scenarios .sc-actions button:first-child {
+  background: #a2edd4;
+  color: #102720;
+  font-weight: 600;
+}
+.life-scenarios .sc-intro {
+  padding: 16px;
+  background: #77dbbb0d;
+  border-left: 3px solid #77dbbb;
+  border-radius: 0 12px 12px 0;
+}
+#profile .life-scenarios label {
+  font-size: 14px;
+  min-width: 0;
+}
+#profile .life-scenarios select,
+#profile .life-scenarios input:not([type='checkbox']) {
+  min-height: 44px;
+  min-width: 0;
+  font-size: 16px;
+}
+.life-scenarios .sc-plans {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+}
+#profile .life-scenarios .sc-plans article {
+  margin: 0;
+  padding: 14px;
+}
+.life-scenarios .sc-plans strong {
+  display: block;
+  margin: 4px 0;
+  font-size: 19px;
+  color: #a2edd4;
+}
+.life-scenarios .sc-plans strong.sc-negative {
+  color: #ffa699;
+}
+@container (min-width: 580px) {
+  .life-scenarios .sc-choices {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .life-scenarios .sc-plans {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container (max-width: 365px) {
+  .life-scenarios .sc-fields,
+  .life-scenarios .sc-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

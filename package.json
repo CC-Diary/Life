@@ -9,7 +9,7 @@
     "start": "node --env-file-if-exists=.env studio/server.mjs",
     "local": "node studio/server.mjs --profile-only",
     "check": "tsc && prettier --check src package.json tsconfig.json",
-    "test": "node --test src/**/*.test.ts studio/verify.mjs",
+    "test": "node --test src/**/*.test.ts studio/verify.mjs studio/*.test.mjs",
     "lifeos": "node src/adapters/cli.ts",
     "mcp": "node src/adapters/mcp.ts"
   },

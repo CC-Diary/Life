@@ -1,0 +1,325 @@
+#profile .life-insights {
+  --mint: #8ae4c4;
+  --ice: #91baff;
+  --amber: #ffbd86;
+  --line: #ffffff17;
+  --card: #151b1d;
+  --muted: #a2b3b6;
+  container: life-insights / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  font-variant-numeric: tabular-nums;
+  color: #edf7f5;
+  overflow-wrap: anywhere;
+}
+#profile .life-insights small {
+  color: var(--muted);
+  font-size: 13px;
+}
+#profile .life-insights .desk-hero {
+  position: relative;
+  isolation: isolate;
+  padding: clamp(16px, 4cqw, 28px);
+  border: 1px solid #315049;
+  border-radius: 21px;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 88% 15%, #1b4848, transparent 66%),
+    linear-gradient(125deg, #172825, #101c22);
+}
+#profile .life-insights .desk-hero::before {
+  content: '';
+  position: absolute;
+  inset: -65% -22% -110% 44%;
+  z-index: -1;
+  transform: rotate(-31deg);
+  background: repeating-radial-gradient(
+    ellipse at 70% 50%,
+    transparent 0 12px,
+    #8eead424 13px,
+    transparent 14px 18px
+  );
+  mask-image: linear-gradient(165deg, #0001, #000 38%, transparent 75%);
+}
+#profile .life-insights .li-date {
+  color: var(--mint);
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  white-space: pre-wrap;
+}
+#profile .life-insights .desk-hero h3 {
+  font-size: clamp(22px, 5cqw, 31px);
+  letter-spacing: 0.03em;
+  margin: 10px 0 0;
+  font-weight: 600;
+}
+#profile .life-insights .desk-hero p {
+  color: #c2d8d5;
+  margin: 2px 0 18px;
+  font-size: 14px;
+}
+#profile .life-insights .li-actions,
+#profile .life-insights .li-header,
+#profile .life-insights .li-key,
+#profile .life-insights .li-readout {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+#profile .life-insights button {
+  min-height: 40px;
+  border-radius: 11px;
+  font-size: 14px;
+  padding: 8px 14px;
+  margin: 0;
+}
+#profile .life-insights .desk-hero button {
+  color: #e0f0ee;
+  background: #122522aa;
+  border-color: #85d6c442;
+}
+#profile .life-insights .desk-hero button:first-of-type {
+  color: #112b24;
+  background: var(--mint);
+  font-weight: 600;
+  border-color: transparent;
+}
+#profile .life-insights button:hover {
+  filter: brightness(1.16);
+  border-color: #a8e7d6aa;
+}
+#profile .life-insights .li-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+#profile .life-insights .li-metrics > div,
+#profile .life-insights .li-panel {
+  border: 1px solid var(--line);
+  background: var(--card);
+  border-radius: 16px;
+  padding: clamp(12px, 3cqw, 22px);
+}
+#profile .life-insights .li-metrics > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 12px;
+}
+#profile .life-insights .li-metrics b {
+  font-size: clamp(21px, 4cqw, 26px);
+  font-weight: 550;
+  line-height: 1.25;
+}
+#profile .life-insights .li-metrics > div:last-child b {
+  color: var(--mint);
+}
+#profile .life-insights .li-attention b {
+  color: var(--amber);
+}
+#profile .life-insights .li-header {
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+#profile .life-insights .li-modes {
+  padding: 4px;
+  background: #0b1113;
+  border-radius: 13px;
+  display: flex;
+}
+#profile .life-insights .li-modes button {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  min-height: 36px;
+}
+#profile .life-insights .li-modes button[aria-pressed='true'] {
+  background: #263a37;
+  color: var(--mint);
+}
+#profile .life-insights .li-demo {
+  background: none;
+  border-color: transparent;
+  color: var(--ice);
+  padding-inline: 4px;
+  font-size: 13px;
+}
+#profile .life-insights .li-sample {
+  display: block;
+  color: var(--amber);
+  font-size: 13px;
+  margin-bottom: 10px;
+}
+#profile .life-insights .li-empty {
+  padding: 32px 16px;
+  border-radius: 12px;
+  text-align: center;
+  border: 1px dashed #304148;
+  background: radial-gradient(ellipse at bottom, #1d3439, transparent 80%);
+}
+#profile .life-insights .li-empty b {
+  display: block;
+  margin-bottom: 6px;
+  font-weight: 550;
+}
+#profile .life-insights .li-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 12px;
+  margin-bottom: 14px;
+  color: var(--muted);
+  font-size: 13px;
+}
+#profile .life-insights .li-filters select {
+  width: 100%;
+  min-width: 0;
+  background: #101618;
+  border: 1px solid #354447;
+  color: #ebf6f3;
+  text-overflow: ellipsis;
+  font-size: 14px;
+  min-height: 42px;
+}
+#profile .life-insights .li-key {
+  font-size: 13px;
+  gap: 10px 18px;
+  margin-top: 12px;
+}
+#profile .life-insights .li-key span::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  margin-right: 6px;
+}
+#profile .life-insights .li-main {
+  color: var(--mint);
+}
+#profile .life-insights .li-base {
+  color: var(--ice);
+}
+#profile .life-insights .li-low {
+  color: var(--amber);
+}
+#profile .life-insights .li-plot {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+#profile .life-insights .li-plot text {
+  font: 13px var(--font-sans, sans-serif);
+  fill: var(--muted);
+}
+#profile .life-insights .li-plot .li-grid {
+  stroke: #ffffff1c;
+  stroke-dasharray: 2 4;
+}
+#profile .life-insights .li-zero {
+  stroke: #839697;
+}
+#profile .life-insights .li-plot path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  vector-effect: non-scaling-stroke;
+}
+#profile .life-insights .li-plot .li-main path {
+  stroke-width: 2.7;
+}
+#profile .life-insights .li-plot .li-base path {
+  stroke-dasharray: 7 4;
+}
+#profile .life-insights .li-plot .li-low path {
+  stroke-dasharray: 2 4;
+}
+#profile .life-insights .li-plot circle {
+  fill: currentColor;
+  stroke: var(--card);
+  stroke-width: 1.4;
+}
+#profile .life-insights .li-cursor {
+  stroke: #ffffff61;
+  stroke-dasharray: 3 3;
+}
+#profile .life-insights input.li-scrub[type='range'] {
+  margin: 0 5.8% 0 14%;
+  width: 80.2%;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+  accent-color: var(--mint);
+  background: transparent;
+}
+#profile .life-insights .li-readout {
+  gap: 3px 16px;
+  padding: 12px 14px;
+  border-radius: 11px;
+  background: #0e1517;
+  font-size: 14px;
+}
+#profile .life-insights .li-readout small {
+  flex-basis: 100%;
+}
+#profile .life-insights .li-readout strong {
+  font-weight: 550;
+}
+#profile .life-insights .li-help {
+  margin-top: 12px;
+}
+#profile .life-insights :is(.li-alert, .li-note) {
+  font-size: 14px;
+  margin: 12px 0 6px;
+  color: #c4ddd7;
+}
+#profile .life-insights .li-alert {
+  color: var(--amber);
+}
+@container life-insights (max-width:490px) {
+  #profile .life-insights .li-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #profile .life-insights .li-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #profile .life-insights .li-actions button:first-child {
+    grid-column: 1/-1;
+  }
+  #profile .life-insights button {
+    padding: 8px 9px;
+    min-height: 44px;
+  }
+  #profile .life-insights .li-metrics {
+    gap: 6px;
+  }
+  #profile .life-insights .li-metrics > div {
+    display: grid;
+    gap: 4px;
+    padding: 10px 7px;
+  }
+  #profile .life-insights .li-metrics small {
+    font-size: 12px;
+  }
+  #profile .life-insights .li-filters select {
+    font-size: 16px;
+  }
+  #profile .life-insights .li-plot text {
+    font-size: 16px;
+  }
+  #profile .life-insights .li-key {
+    gap: 4px 10px;
+  }
+  #profile .life-insights .li-header {
+    gap: 4px;
+  }
+}
