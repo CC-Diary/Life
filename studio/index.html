@@ -12,6 +12,7 @@
     <script defer src="microphone.js"></script>
     <link rel="stylesheet" href="profile.css" />
     <script defer src="decision.js"></script>
+    <script defer src="workbench.js"></script>
     <script defer src="profile.js"></script>
   </head>
   <body data-session="__SESSION__" data-phase="idle" data-mode="__MODE__">
@@ -111,7 +112,7 @@
             <button id="menu-close" aria-label="收起菜单">关闭</button>
           </div>
           <div id="library-links"></div>
-          <div class="nav-heading">连接与演示</div>
+          <div class="nav-heading">决策与服务</div>
           <div id="service-links"></div>
           <div class="nav-heading">按分类</div>
           <div id="category-links"></div>
@@ -147,10 +148,17 @@
           </div>
           <p id="profile-alert" role="status"></p>
           <div id="service-view" hidden>
+            <div id="workbench" hidden></div>
             <div id="business" hidden>
-              <p>本页使用个人参数，关闭后清空。比赛演示使用独立的虚构资料。</p>
+              <p>按场景暂存基础输入，关闭面板后清空。只有主动保存的决策会留在本机。</p>
+              <details class="quick-entry">
+                <summary>从一句话提取数字</summary>
+                <label>经营描述 · 只在本机解析<textarea id="business-description" rows="3" maxlength="600" placeholder="月收入目标6000元，单客净收入500元，潜在客户20人，14人付费，2人全额退款"></textarea></label>
+                <button type="button" id="extract-business">预览并填入</button>
+              </details>
+              <button id="fill-private" type="button">从本机记忆填入</button>
               <button id="fill-business" type="button">填入已授权的记忆</button>
-              <small id="business-sources">仅匹配允许发送给 DeepSeek 的数字条目，如主题「月收入目标」、内容「6000 元」。</small>
+              <small id="business-sources">匹配「月收入目标」等明确数字。使用本机记忆后，该场景草稿禁用云端复核；已授权模式只读取允许发给 DeepSeek 的条目。</small>
               <form id="business-form">
                 <div id="business-fields"></div>
                 <label>经营问题（用于可选的 AI 复核）<input id="business-question" maxlength="120" required /></label>

@@ -62,6 +62,24 @@ function render(s, edited = false) {
     s.result.reached && s.result.cashWarning ? '收入达标，暂缓加码' : s.result.title
   $('#detail').textContent = s.result.detail
   renderBranches(s.simulation)
+  if (s.allowed && s.forecasts?.length) {
+    const chart = LifeDecision.comparison(s.forecasts)
+    const title = document.createElement('small')
+    title.textContent = '未来月净收入示例 · 红色为亏损，条长表示绝对值。展开查看假设。'
+    chart.prepend(title)
+    for (const row of s.forecasts) {
+      const detail = document.createElement('details')
+      const summary = document.createElement('summary')
+      const a = row.assumption
+      summary.textContent = row.title
+      detail.append(
+        summary,
+        `月有效客户 ${a.orders} 人，每笔 ${a.unit} 元，月固定成本 ${a.fixed} 元，一次投入 ${a.upfront} 元。3 / 6 / 12 个月累计净收益（扣投入）：${row.periods.join(' / ')} 元。`,
+      )
+      chart.append(detail)
+    }
+    $('#branches').append(chart)
+  }
   $('#meter').hidden = !s.allowed
   const ticks = Math.min(s.result.needed || 0, 40)
   const progress =
@@ -124,7 +142,7 @@ function renderBranches(sim) {
       const body = document.createElement('div')
       body.className = 'branch-body'
       const rows = [
-        ['收益预期', b.expectedReturn],
+        ['本期基线', b.expectedReturn],
         ['时间/现金流', b.timeAndCash],
         ['推演依据', b.summary],
         ['主要风险', (b.risks || []).join('；')],

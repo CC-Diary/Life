@@ -113,7 +113,9 @@ export function calculate(s: Scenario) {
       : null
   const hourly = s.hours && amount !== null ? Math.round(amount / s.hours) : null
   const reached = gap === 0
-  const feasible = needed <= s.leads
+  // A fully refunded customer cannot also be counted as a remaining lead this period.
+  const capacity = s.leads - s.refunds
+  const feasible = needed <= capacity
   const title =
     retained === null
       ? '先核实实际付费人数'
@@ -126,7 +128,7 @@ export function calculate(s: Scenario) {
       ? '尚未核实可用现金，暂缓加码。'
       : ''
   const detail = !feasible
-    ? `现有客户即使全部付费也无法达标，还需至少增加 ${needed - s.leads} 名潜在客户或调整成本与定价。`
+    ? `本期不计重复转化，扣除全额退款后最多有 ${capacity} 名有效客户，还需至少增加 ${needed - capacity} 名有效付费客户或调整成本与定价。`
     : amount === null
       ? `报名不等于付费。每月至少需要 ${needed} 人付费且未退款。`
       : reached
@@ -148,6 +150,83 @@ export function calculate(s: Scenario) {
     title,
     detail,
   }
+}
+
+export type Assumption = {
+  orders: number
+  unit: number
+  fixed: number
+  upfront: number
+  hours: number
+}
+
+// Illustrative monthly run rates, not empirical predictions. Orders are already net of refunds.
+function examples(s: Scenario, orders: number): Assumption[] {
+  const { unitNetIncome: unit, fixedCost: fixed, upfront } = s
+  const hours = s.hours ?? 0
+  const base = { orders, unit, fixed, upfront, hours }
+  const discounted = Math.max(1, Math.round(unit * 0.9))
+  const expanded = Math.min(10000, Math.round(orders * 1.25))
+  switch (s.scenario) {
+    case 'course':
+      return [
+        base,
+        { ...base, unit: discounted, hours: Math.round(hours * 0.75) },
+        {
+          ...base,
+          orders: expanded,
+          fixed: Math.min(1000000, Math.round(fixed * 1.2)),
+          hours: Math.min(744, Math.round(hours * 1.25)),
+        },
+      ]
+    case 'ads':
+      return [
+        { ...base, orders: Math.round(orders / 2), fixed: Math.round(fixed / 2) },
+        { ...base, orders: Math.min(10000, Math.round(orders * 1.1)) },
+        { ...base, orders: expanded, fixed: Math.min(1000000, Math.round(fixed * 1.5)) },
+      ]
+    case 'equipment':
+      return [
+        { ...base, upfront: 0, fixed: Math.min(1000000, fixed + Math.round(upfront * 0.05)) },
+        { ...base, orders: Math.min(10000, Math.round(orders * 1.1)), unit: discounted },
+        base,
+      ]
+  }
+}
+
+export function forecast(s: Scenario, assumptions?: Assumption[]) {
+  validateScenario(s)
+  if (s.paid === null) {
+    if (assumptions !== undefined) throw new ScenarioError('请先核实实际付费人数')
+    return []
+  }
+  const inputs = assumptions === undefined ? examples(s, s.paid - s.refunds) : assumptions
+  const ids = ['steady', 'leverage', 'fulltime'] as const
+  if (!Array.isArray(inputs) || inputs.length !== ids.length)
+    throw new ScenarioError('请填写三组方案假设')
+  return ids.map((id, index) => {
+    const input = inputs[index]
+    if (!input || typeof input !== 'object' || Array.isArray(input))
+      throw new ScenarioError('请填写完整的方案假设')
+    const { orders, unit, fixed, upfront, hours } = input
+    integer(orders, 0, 10000, '每月有效客户数')
+    integer(unit, 1, 1000000, '单笔净收入')
+    integer(fixed, 0, 1000000, '每月固定成本')
+    integer(upfront, 0, 10000000, '一次性投入')
+    integer(hours, 0, 744, '月工时')
+    const monthly = orders * unit - fixed
+    return {
+      id,
+      title: cases[s.scenario][id],
+      assumption: { orders, unit, fixed, upfront, hours },
+      monthly,
+      cashGap: s.reserve === null ? null : Math.max(0, upfront + 3 * fixed - s.reserve),
+      periods: [3, 6, 12].map((months) => months * monthly - upfront),
+      // Stress orders by ±20%, rounding outward to whole customers.
+      low: Math.floor((orders * 4) / 5) * unit - fixed,
+      high: Math.ceil((orders * 6) / 5) * unit - fixed,
+    }
+  })
 }
 
 export type RiskLevel = 'low' | 'medium' | 'high' | 'unknown'
@@ -180,7 +259,7 @@ const riskLabels: Record<RiskLevel, string> = {
   low: '低风险',
   medium: '中风险',
   high: '高风险',
-  unknown: '约束缺失',
+  unknown: '数据不足',
 }
 
 export function simulateDecision(input: SimulationInput): SimulationResult {
@@ -221,8 +300,11 @@ export function simulateDecision(input: SimulationInput): SimulationResult {
         : blocked
           ? `现金还差 ${money(metrics.cashGap)}`
           : '可用现金足以覆盖')
-  const safeRisk = metrics ? 'low' : 'unknown'
-  const growRisk = !metrics ? 'unknown' : ready ? 'medium' : 'high'
+  const unknown = !metrics || s.paid === null || s.hours === null || s.reserve === null
+  const losing = (metrics?.amount ?? 0) < 0
+  const safeRisk = blocked || losing ? 'high' : unknown ? 'unknown' : 'low'
+  const leverageRisk = blocked || losing ? 'high' : unknown ? 'unknown' : 'medium'
+  const growRisk = !metrics ? 'unknown' : !ready ? 'high' : unknown ? 'unknown' : 'medium'
   return {
     mode: 'rule-simulation',
     grounded: !!metrics,
@@ -253,8 +335,8 @@ export function simulateDecision(input: SimulationInput): SimulationResult {
         agent: '产品杠杆策略',
         title: plan.leverage,
         recommended: ready,
-        risk: metrics ? 'medium' : 'unknown',
-        riskLabel: metrics ? riskLabels.medium : riskLabels.unknown,
+        risk: leverageRisk,
+        riskLabel: riskLabels[leverageRisk],
         expectedReturn:
           metrics?.hourly != null
             ? `每小时净收入约 ${money(metrics.hourly)}`
@@ -263,7 +345,7 @@ export function simulateDecision(input: SimulationInput): SimulationResult {
           ? `月固定成本 ${money(s.fixedCost)}，每月投入${s.hours === null ? '时间待核实' : ' ' + s.hours + ' 小时'}`
           : '等待成本和时间数据',
         summary: metrics?.feasible
-          ? `目标需要 ${metrics.needed} 名有效客户，占现有线索约 ${((100 * metrics.needed) / s.leads).toFixed(1)}%。`
+          ? `目标需要 ${metrics.needed} 名有效客户，占扣除全额退款后线索的约 ${((100 * metrics.needed) / (s.leads - s.refunds)).toFixed(1)}%。`
           : (metrics?.detail ?? '先了解付费意愿和交付成本。'),
         risks: ['扩大投入后，单位时间收入可能下降。'],
         nextAction: plan.optimize,

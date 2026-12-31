@@ -15,7 +15,8 @@
     log = '记忆调用记录',
     demo = '比赛演示',
     business = '经营推演',
-    services = [business, access, log, demo]
+    home = '决策工作台',
+    services = [home, business, access, log, demo]
   let selected = all
   let state,
     editing,
@@ -88,7 +89,7 @@
       if (id === epoch) {
         pending--
         badge()
-        if (panel.open && form.hidden && state && selected !== business) draw()
+        if (panel.open && form.hidden && state && !services.includes(selected)) draw()
       }
     }
   }
@@ -130,6 +131,8 @@
   }
   by('try-query').oninput = () => by('try-result').replaceChildren()
   const icons = {
+    决策工作台: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+    经营推演: 'M4 4v16h16M7 15l5-6 3 3 5-7',
     'AI 连接与授权': 'M8 11V7a4 4 0 1 1 8 0v4M5 11h14v10H5zM12 15v2',
     记忆调用记录: 'M3 10a9 9 0 1 1 2 8M3 4v6h6M12 7v6l3 2',
     比赛演示: 'M3 4h18v13H3zM10 8l5 2.5-5 2.5zM12 17v4m-4 0h8',
@@ -197,6 +200,11 @@
   }
   let viewVersion = 0
   const planner = LifeDecision.editor(by('business-fields'), true)
+  const desk = createWorkbench({ call, el, button, navigate, business, home })
+  const scenarioDrafts = new Map()
+  const description = by('business-description')
+  let scenario = 'course'
+  let privateInput = false
   const businessForm = by('business-form')
   const question = by('business-question')
   const sources = by('business-sources')
@@ -220,6 +228,9 @@
   }
   function resetBusiness() {
     invalidate()
+    scenario = planner.select.value
+    privateInput = false
+    description.value = ''
     linked = []
     sources.textContent = instructions
     planner.fill({ scenario: planner.select.value, refunds: 0, fixedCost: 0, upfront: 0 })
@@ -230,8 +241,27 @@
           ? '是否扩大投流？'
           : '现在适合买设备吗？'
   }
-  planner.select.onchange = resetBusiness
-  businessForm.oninput = () => {
+  planner.select.onchange = () => {
+    scenarioDrafts.set(scenario, {
+      input: { ...planner.read(), scenario },
+      question: question.value,
+      description: description.value,
+      linked,
+      privateInput,
+      source: sources.textContent,
+    })
+    resetBusiness()
+    const previous = scenarioDrafts.get(scenario)
+    if (!previous) return
+    planner.fill(previous.input)
+    question.value = previous.question
+    description.value = previous.description
+    linked = previous.linked
+    privateInput = previous.privateInput
+    sources.textContent = previous.source
+  }
+  businessForm.oninput = (e) => {
+    if (e.target === planner.select) return
     invalidate()
     if (linked.length) {
       const values = planner.read()
@@ -241,34 +271,45 @@
         : '使用手动输入'
     }
   }
-  by('fill-business').onclick = async () => {
+  async function fillNumbers(localOnly = false, fromText = false) {
     invalidate()
     const id = attempt
+    const text = description.value
     try {
-      const { items } = await call({ action: 'decision-inputs', revision: state.revision })
-      if (id !== attempt) return
-      const changes = items.filter((item) => {
-        const field = planner.fields[item.field]
-        return field.value !== '' && field.valueAsNumber !== item.value
-      })
+      const { items } = await call(
+        fromText
+          ? { action: 'decision-extract', text }
+          : { action: 'decision-inputs', revision: state.revision, localOnly },
+      )
+      if (id !== attempt || (fromText && text !== description.value)) return
+      if (!items.length) {
+        sources.textContent = fromText
+          ? '未识别明确数字。请将每项数字用逗号隔开。'
+          : '暂无可用数字。' + instructions
+        return
+      }
       if (
-        changes.length &&
         !confirm(
-          '用记忆中的数字替换以下输入？\n' +
-            changes.map((item) => item.topic + ' · ' + item.value).join('\n'),
+          '确认填入下列数字并覆盖对应字段？' +
+            (localOnly ? '此草稿仅限本机。' : '') +
+            '\n' +
+            items.map((item) => item.topic + ' · ' + item.value).join('\n'),
         )
       )
         return
-      linked = items
+      privateInput ||= localOnly
+      linked = fromText ? [] : items
       for (const item of items) planner.fields[item.field].value = item.value
       planner.limits()
-      sources.textContent = items.length
-        ? '已填入 · ' + items.map((item) => item.topic).join('、') + '。请核对数值。'
-        : '暂无可用数字。' + instructions
+      sources.textContent =
+        '已填入 · ' + items.map((item) => item.topic).join('、') + '。请核对数值。'
     } catch (e) {
       if (id === attempt) message(e.message)
     }
   }
+  by('fill-business').onclick = () => fillNumbers()
+  by('fill-private').onclick = () => fillNumbers(true)
+  by('extract-business').onclick = () => fillNumbers(false, true)
   businessForm.onsubmit = async (e) => {
     e.preventDefault()
     invalidate()
@@ -280,7 +321,7 @@
       revision: state.revision,
     }
     try {
-      const { result, simulation } = await call({ ...payload, action: 'decision' })
+      const { result, simulation, forecasts } = await call({ ...payload, action: 'decision' })
       if (id !== attempt) return
       calculation = payload
       output.append(el('h3', result.title), el('p', result.detail))
@@ -297,21 +338,23 @@
       for (const branch of simulation.branches) {
         const card = el('article', '')
         card.append(
-          el('b', (branch.recommended ? '推荐 · ' : '') + branch.title),
+          el('b', (branch.recommended ? '推荐 · ' : '') + branch.title + ' · ' + branch.riskLabel),
           el('p', branch.summary),
           el('small', branch.nextAction),
         )
         output.append(card)
       }
       if (simulation.missing.length) output.append(el('p', simulation.missing.join('。')))
-      reviewButton.hidden = local
-      output.scrollIntoView({ block: 'nearest' })
+      desk.plan(output, payload, forecasts)
+      if (privateInput) output.append(el('small', '使用了本机记忆，本次不能发送至云端。'))
+      reviewButton.hidden = local || privateInput
+      output.scrollIntoView({ block: 'start' })
     } catch (e) {
       if (id === attempt) message(e.message)
     }
   }
   reviewButton.onclick = async () => {
-    if (!calculation) return
+    if (!calculation || privateInput) return
     const id = attempt
     const { input, question } = calculation
     const preview = Array.from(by('business-fields').querySelectorAll('label'))
@@ -442,13 +485,15 @@
     by('service-view').hidden = !service
     by('connections').hidden = selected !== access
     by('business').hidden = selected !== business
-    planner.select.value = 'course'
-    resetBusiness()
+    by('workbench').hidden = selected !== home
+    desk.clear()
+    if (selected !== business) invalidate()
     by('activity').hidden = selected !== log
     if (service) {
       by('profile-list').hidden = true
       message('')
       if (selected === access) drawAccess()
+      else if (selected === home) desk.dashboard()
       else if (selected === log) showLog()
       return
     }
@@ -567,6 +612,8 @@
     panel.dataset.saving = 'yes'
     try {
       state = await call({ revision: state.revision, ...data })
+      scenarioDrafts.clear()
+      resetBusiness()
       resetPreview()
       const remaining = data.action === 'private' ? [] : drafts.filter((d) => d !== draft)
       clearHistory()
@@ -599,7 +646,9 @@
     form.hidden = true
     by('profile-list').hidden = true
     message('正在读取本机记忆…')
-    selected = all
+    selected = local && !menuFirst ? home : all
+    planner.select.value = 'course'
+    resetBusiness()
     menu.setAttribute('aria-expanded', 'true')
     panel.classList.toggle('show-menu', menuFirst)
     panel.showModal()
@@ -654,6 +703,8 @@
     }
   }
   panel.onclose = () => {
+    desk.clear()
+    scenarioDrafts.clear()
     resetBusiness()
     viewVersion++
     by('service-view').hidden = true

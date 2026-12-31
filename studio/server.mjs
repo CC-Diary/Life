@@ -9,7 +9,9 @@ import { resolveDataSource } from './tools.mjs'
 import { stageHandler } from '../src/stage/handler.ts'
 import { createReview } from '../src/simulation/review.ts'
 import { decision, inputsFromMemory } from '../src/simulation/personal.ts'
-import { ScenarioError } from '../src/simulation/engine.ts'
+import { forecast, ScenarioError } from '../src/simulation/engine.ts'
+import { extract } from '../src/simulation/extract.ts'
+import { openJournal } from '../src/core/journal.ts'
 import { deepSeek } from '../src/chat/deepseek.ts'
 import { openStage } from '../src/stage/store.ts'
 import { verifyPair } from '../src/stage/probe.ts'
@@ -29,7 +31,7 @@ if (!key && !profileOnly) {
 const generate = key ? provider({ key }) : null
 const search = !key || process.env.STUDIO_WEB_SEARCH === '0' ? null : searchProvider({ key })
 const reviewDecision = key ? createReview(deepSeek(key)) : null
-let personal, activity, stage, handleStage
+let personal, activity, stage, handleStage, journal
 function profile() {
   personal ??= openPersonal()
   if (!activity) {
@@ -85,6 +87,7 @@ const assets = new Map(
     'config.js',
     'app.js',
     'profile.js',
+    'workbench.js',
     'profile.css',
   ].map((f) => ['/' + f, f]),
 )
@@ -137,6 +140,7 @@ const server = createServer(async (req, res) => {
             capabilities: {
               chat: !!key,
               personalMemory: true,
+              decisionJournal: true,
               stage: true,
               microphone: !profileOnly,
               tts: !profileOnly,
@@ -207,17 +211,31 @@ const server = createServer(async (req, res) => {
     if (req.url === '/personal') {
       try {
         const personal = profile()
+        if (body.action === 'decision-extract') {
+          if (typeof body.text !== 'string' || body.text.length > 600)
+            throw new MemoryError('请提供 600 字以内的经营描述。')
+          return json({ items: extract(body.text) })
+        }
+        if (
+          ['journal-list', 'journal-save', 'journal-review', 'journal-delete'].includes(body.action)
+        ) {
+          if (body.action === 'journal-save' && body.revision !== personal.read().revision)
+            throw new MemoryError('记忆已变化，请重新打开面板后测算。')
+          journal ??= openJournal()
+          return json(journal.run(body))
+        }
         if (body.action === 'decision-inputs') {
           const snapshot = personal.read()
           if (body.revision !== snapshot.revision)
             throw new MemoryError('记忆已变化，请重新打开面板。')
-          const items = inputsFromMemory(snapshot)
+          const items = inputsFromMemory(snapshot, body.localOnly === true)
           recordAccess('经营推演', items.length)
           return json({ items })
         }
         if (body.action === 'decision' || body.action === 'decision-review') {
           const data = decision(personal.read(), body.revision, body.input, body.question)
-          if (body.action === 'decision') return json(data)
+          if (body.action === 'decision')
+            return json({ ...data, forecasts: forecast(body.input, body.assumptions) })
           if (!reviewDecision || body.confirm !== true)
             throw new MemoryError('请先确认模型复核范围。')
           if (session.review) throw new MemoryError('正在复核，请稍候。')
@@ -402,6 +420,7 @@ for (const sig of ['SIGINT', 'SIGTERM'])
     stopListener()
     stopWorker()
     personal?.close()
+    journal?.close()
     activity?.close()
     stage?.close()
     process.exit()

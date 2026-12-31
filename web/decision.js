@@ -133,5 +133,25 @@ window.LifeDecision = (() => {
       : '未取得交叉复核意见，请检查模型服务或预算。'
     box.append(summary)
   }
-  return { editor, metrics, review }
+  function comparison(rows) {
+    const chart = document.createElement('div')
+    chart.className = 'forecast-chart'
+    const scale = Math.max(1, ...rows.map((r) => Math.abs(r.monthly)))
+    for (const row of rows) {
+      const line = document.createElement('div')
+      const label = document.createElement('span')
+      label.textContent = row.title
+      const amount = document.createElement('b')
+      amount.textContent = row.monthly.toLocaleString('zh-CN') + ' 元/月'
+      const bar = document.createElement('progress')
+      bar.max = scale
+      bar.value = Math.abs(row.monthly)
+      bar.setAttribute('aria-label', label.textContent + ' · ' + amount.textContent)
+      bar.className = row.monthly < 0 ? 'loss' : ''
+      line.append(label, amount, bar)
+      chart.append(line)
+    }
+    return chart
+  }
+  return { editor, metrics, review, comparison }
 })()

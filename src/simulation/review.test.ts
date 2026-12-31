@@ -79,6 +79,10 @@ test('个人推演只提取已允许的明确数字，拒绝版本过期和敏�
     { field: 'monthlyTarget', topic: '月收入目标', value: 8500 },
     { field: 'hours', topic: '月工时', value: 50 },
   ])
+  assert.deepEqual(
+    inputsFromMemory(snapshot, true).map((item) => item.value),
+    [8500, 8, 50],
+  )
   assert.throws(() => decision(snapshot, 2, defaults, '如何试课？'), /变化/)
   assert.throws(() => decision(snapshot, 3, defaults, '密码是多少？'), /敏感/)
   const result = decision(snapshot, 3, { ...defaults, paid: 8 }, '如何试课？')

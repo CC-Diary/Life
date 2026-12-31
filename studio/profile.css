@@ -594,6 +594,108 @@ body.hidden #memory-menu {
   min-width: 0;
   box-sizing: border-box;
 }
+#profile:has(#workbench:not([hidden])),
+#profile:has(#business:not([hidden])) {
+  width: min(1040px, calc(100cqw - 2 * var(--gutter)));
+}
+#profile .desk-hero {
+  background: radial-gradient(ellipse at top right, #17483e, transparent 72%), #14211f;
+  border: 1px solid #33584d;
+  border-radius: 18px;
+  padding: clamp(16px, 3cqw, 32px);
+}
+#profile .desk-hero h3 {
+  font-size: 26px;
+  margin: 6px 0;
+}
+#profile .desk-hero small {
+  color: #9be2cf;
+  letter-spacing: 0.1em;
+}
+#profile .desk-hero button,
+#profile .quick-entry button {
+  margin: 8px 8px 0 0;
+}
+#profile .desk-hero button:first-of-type,
+#profile #business-output form > button {
+  color: #102720;
+  background: #a2edd4;
+}
+.desk-stats,
+.plan-grid,
+.forecast-chart {
+  display: grid;
+  gap: 10px;
+  margin: 18px 0;
+  font-variant-numeric: tabular-nums;
+}
+.desk-stats {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.desk-stats > div,
+.business-metrics > div {
+  background: #1c1e1e;
+  border-radius: 12px;
+  padding: 12px;
+  overflow-wrap: anywhere;
+}
+.desk-stats strong {
+  font-size: 24px;
+}
+#profile .due-now {
+  color: #ffc287;
+}
+#business-output {
+  scroll-margin-top: 84px;
+}
+#profile #business-output > h3 {
+  margin-top: 24px;
+}
+#profile :is(#business, #workbench) details {
+  border-bottom: 1px solid #ffffff21;
+  padding: 10px 0;
+  margin-bottom: 8px;
+}
+#profile :is(#business, #workbench) summary {
+  cursor: pointer;
+  color: #b2e6d9;
+}
+#profile :is(#business, #workbench) summary + * {
+  margin-top: 10px;
+}
+.forecast-chart > div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 10px;
+}
+.forecast-chart progress {
+  grid-column: 1 / -1;
+  width: 100%;
+  accent-color: #77dbbb;
+}
+.forecast-chart progress.loss {
+  accent-color: #f58585;
+}
+.plan-grid {
+  grid-template-columns: repeat(auto-fit, minmax(106px, 1fr));
+  margin: 0 0 12px;
+}
+.plan-grid label {
+  font-size: 13px;
+}
+#profile #business form,
+#profile #workbench form {
+  grid-template-columns: minmax(0, 1fr);
+}
+#profile #workbench article h3 {
+  margin-top: 6px;
+}
+#profile #workbench .profile-top {
+  margin: 22px 0 12px;
+}
+#profile #business textarea {
+  min-height: 84px;
+}
 @container (max-width: 480px) {
   #business-fields {
     grid-template-columns: minmax(0, 1fr);

@@ -14,10 +14,10 @@ const mapping = {
   月工时: 'hours',
 } as const
 
-export function inputsFromMemory(snapshot: Snapshot) {
+export function inputsFromMemory(snapshot: Snapshot, localOnly = false) {
   const matches = []
   for (const row of snapshot.rows) {
-    if (row.cloud !== 1 || !Object.hasOwn(mapping, row.topic)) continue
+    if ((!localOnly && row.cloud !== 1) || !Object.hasOwn(mapping, row.topic)) continue
     const field = mapping[row.topic as keyof typeof mapping]
     // A topic and a single unambiguous quantity are required. Never guess a range or a date.
     const unit =

@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { readFileSync } from 'node:fs'
 import { compare, facts, openStage, context } from './store.ts'
-import { cases, defaults, simulateDecision, ScenarioError } from '../simulation/engine.ts'
+import { cases, defaults, forecast, simulateDecision, ScenarioError } from '../simulation/engine.ts'
 import { verifyPair } from './probe.ts'
 import { deepSeek, peakRate } from '../chat/deepseek.ts'
 import { createReview } from '../simulation/review.ts'
@@ -29,6 +29,7 @@ export function stageHandler(db: ReturnType<typeof openStage>, key?: string, stu
       question,
       facts: currentFacts,
       result: compare(s),
+      forecasts: s.allowed ? forecast(s) : [],
       simulation: simulateDecision({
         ...s,
         question,

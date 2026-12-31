@@ -7,6 +7,28 @@
 :root {
   color-scheme: dark;
 }
+.forecast-chart {
+  grid-column: 1 / -1;
+  margin: 16px 0;
+}
+.forecast-chart > div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 10px;
+  margin: 14px 0;
+}
+.forecast-chart progress {
+  grid-column: 1 / -1;
+  width: 100%;
+  accent-color: #77dbbb;
+}
+.forecast-chart progress.loss {
+  accent-color: #ef8686;
+}
+.forecast-chart summary {
+  cursor: pointer;
+  color: #b2e6d9;
+}
 body {
   background: #050505;
   color: #f6f6f6;
